@@ -1,0 +1,324 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TradeZone AI</title>
+<meta name="claude:search" content="A multilingual trading research terminal for crypto, gold and forex, and Indian stocks. A dark chart with a glowing liquidity heatmap shows buy and sell zones, liquidity levels, trendlines and up/down scenarios with reasons, and an optional TradingView chart. It speaks alerts aloud when price reaches liquidity or a zone, explains the analysis in the chosen language, and answers questions by text, voice or chart screenshot.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a liquidity radar for traders, dense, glowing, exact
+   IDEA an order-flow heatmap terminal: price swims through bands of resting liquidity
+   PICTURE full-width chart over an inferno liquidity heatmap, levels as pills on the price axis, up/down projection arrows
+   COLOUR near-black violet #07070c, ink #f1f0f7, mint #2ee6a6 buy, rose #ff4d6d sell, signal yellow #ffd23f liquidity, violet #a78bfa volume
+   TYPE Unbounded for brand and price + Inter / Noto Sans Devanagari for text
+   LAYOUT laptop: slim top bar, quote row, chart full width, then outlook | levels+alerts, then AI desk; phone: same order stacked */
+:root{color-scheme:dark;--bg:#07070c;--pan:#0f0f18;--pan2:#171726;--line:#26263a;--ink:#f1f0f7;--mute:#a09fb8;--buy:#2ee6a6;--sell:#ff4d6d;--liq:#ffd23f;--poc:#a78bfa}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:14px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1360px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{border-bottom:1px solid var(--line);background:#0a0a12}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.brand{font:700 22px/1 Unbounded,Inter,sans-serif;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.brand svg{width:28px;height:28px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:999px;padding:7px 14px;min-height:38px;cursor:pointer}
+button:hover,select:hover{border-color:#45456a}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--poc);outline-offset:2px}
+.seg{display:flex;background:var(--pan2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;min-height:32px;padding:5px 12px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.sw{display:flex;align-items:center;gap:10px;font-weight:600}
+.sw .k{width:42px;height:24px;border-radius:12px;background:#33334a;position:relative;transition:background .2s}
+.sw .k::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}
+.sw[aria-checked=true]{border-color:var(--liq);color:var(--liq)}
+.sw[aria-checked=true] .k{background:var(--liq)}
+.sw[aria-checked=true] .k::after{left:21px}
+.symrow{display:flex;flex-wrap:wrap;gap:10px 14px;justify-content:space-between;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-weight:600;font-size:13px;padding:5px 12px;min-height:34px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.find{display:flex;gap:6px}
+.find input,.ask input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:38px;width:10em}
+.quote{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between;margin:14px 0 10px}
+.qs{font:700 15px Inter,sans-serif;color:var(--mute)}
+.qp{font:700 clamp(34px,5vw,56px)/1 Unbounded,Inter,sans-serif;letter-spacing:-.03em}
+.qc{font-weight:700;font-size:16px;margin-left:8px}
+.up{color:var(--buy)}.dn{color:var(--sell)}
+.src{font-size:13px;color:var(--mute);margin-top:6px}
+.go{background:var(--liq);color:#141000;border:0;font-weight:700;font-size:15px;min-height:44px;padding:8px 20px}
+.go.stop{background:var(--sell);color:#fff}
+.stage{position:relative;height:clamp(380px,56vh,580px);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#05050a}
+.stage>svg,#tvBox{position:absolute;inset:0;width:100%;height:100%}
+#tvBox{display:grid;place-items:center;text-align:center;color:var(--mute);padding:24px}
+svg text{font:12px Inter,"Noto Sans Devanagari",sans-serif;fill:var(--ink);paint-order:stroke;stroke:#05050a;stroke-width:4px}
+.toast{position:absolute;left:12px;top:12px;max-width:min(520px,calc(100% - 24px));background:rgba(20,16,0,.92);border:1px solid var(--liq);color:#fff4c2;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:600;box-shadow:0 0 0 4px rgba(255,210,63,.12)}
+.toggles{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin-top:10px}
+.toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px}
+h2{font-size:21px;margin:0 0 10px;letter-spacing:-.01em}
+.lean{display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:6px}
+.meter{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--sell)}
+.meter i{background:var(--buy);transition:width .4s}
+.verdict{font-size:19px;font-weight:700;margin:12px 0}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sc>div{border-radius:12px;padding:12px}
+.sc .u{background:color-mix(in srgb,var(--buy) 9%,var(--pan))}
+.sc .d{background:color-mix(in srgb,var(--sell) 9%,var(--pan))}
+.sc h3{margin:0 0 6px;font-size:16px}
+.sc dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:14px}
+.sc dt{color:var(--mute)}.sc dd{margin:0;font-weight:600}
+.why{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px;font-size:15px}
+.why li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+.why b{font-weight:700}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px}
+.lv div{background:var(--pan2);border-radius:12px;padding:10px 12px;border:1px solid transparent}
+.lv div.hot{border-color:var(--liq);box-shadow:0 0 18px rgba(255,210,63,.25)}
+.lv small{display:block;color:var(--mute);font-size:13px}
+.lv strong{display:block;font-size:17px;margin:2px 0 6px}
+.lv span{display:block;height:5px;border-radius:3px;background:#26263a;overflow:hidden}
+.lv span i{display:block;height:100%}
+.lv em{font-style:normal;font-size:13px;color:var(--mute)}
+.log{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px;font-size:14px;max-height:220px;overflow-y:auto}
+.log li{background:var(--pan2);border-radius:10px;padding:8px 10px;overflow-wrap:anywhere}
+.log time{color:var(--liq);font-weight:700;margin-inline-end:8px}
+.note{font-size:13px;color:var(--mute);margin:0}
+.chat{display:grid;gap:10px;max-height:440px;overflow-y:auto;padding:4px 2px;margin:10px 0}
+.msg{padding:10px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.msg.me{background:#232344;justify-self:end;max-width:88%}
+.msg.ai{background:var(--pan2);border:1px solid var(--line)}
+.msg.ai button{display:block;margin-top:8px;font-size:13px;min-height:30px;padding:3px 10px}
+.qchips button{font-size:13.5px;min-height:34px}
+.ask{display:flex;gap:8px;margin-top:10px}
+.ask input{flex:1;width:auto;min-height:46px;border-radius:12px}
+.ask button{min-height:46px;border-radius:12px}
+#mic.live{background:var(--sell);border-color:var(--sell)}
+.drop{display:block;border:1.5px dashed #45456a;border-radius:12px;padding:16px;text-align:center;cursor:pointer;color:var(--mute);font-size:15px;margin-top:10px}
+.drop:hover{border-color:var(--poc);color:var(--ink)}
+.drop input{display:none}
+.opt{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin-top:8px}
+.warn{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.sc{grid-template-columns:minmax(0,1fr)}.stage{height:400px}.find input{width:7.5em}.brand{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head><body>
+
+<header class="band bar"><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 28 28"><rect width="28" height="28" rx="8" fill="#ffd23f"/><path d="M5 19l6-6 4 4 8-9" stroke="#07070c" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>TradeZone AI</div>
+  <div class="ctl">
+    <button class="sw" id="alertSw" role="switch" aria-checked="false"><span class="k"></span><span data-t="alerts_sw"></span></button>
+    <select id="lang" aria-label="Language"></select>
+    <div class="seg" id="mkts"></div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="symrow"><div class="chips" id="syms"></div>
+    <div class="ctl"><div class="seg" id="tf"></div><form class="find" id="findF"><input id="find" data-tp="search_p" autocomplete="off"><button type="submit">↵</button></form></div></div>
+  <div class="quote">
+    <div><span class="qs" id="symName"></span><div><span class="qp num" id="px"></span><span class="qc num" id="chg"></span></div><div class="src" id="src"></div></div>
+    <div class="ctl"><div class="seg" id="view"><button data-v="zone" class="on" data-t="v_zone"></button><button data-v="tv">TradingView</button></div><button class="go" id="speakBtn"></button></div>
+  </div>
+  <div class="stage" id="stage"><svg id="svg"></svg><div id="tvBox" hidden></div><div class="toast" id="toast" role="status" aria-live="polite" hidden></div></div>
+  <div class="toggles">
+    <label><input type="checkbox" id="tH" checked> <span data-t="tH"></span></label>
+    <label><input type="checkbox" id="tZ" checked> <span data-t="tZ"></span></label>
+    <label><input type="checkbox" id="tL" checked> <span data-t="tL"></span></label>
+    <label><input type="checkbox" id="tT" checked> <span data-t="tT"></span></label>
+    <label><input type="checkbox" id="tP" checked> <span data-t="tP"></span></label>
+  </div>
+</div></main>
+
+<section class="band"><div class="wrap grid2">
+  <div class="card">
+    <h2 data-t="outlook_h"></h2>
+    <div class="lean"><span class="up" id="bullP"></span><span class="dn" id="bearP"></span></div>
+    <div class="meter"><i id="meter"></i></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="sc" id="sc"></div>
+    <ul class="why" id="why"></ul>
+  </div>
+  <div class="card">
+    <h2 data-t="levels_h"></h2>
+    <div class="lv" id="lv"></div>
+    <h2 style="margin-top:18px" data-t="log_h"></h2>
+    <p class="note" id="logEmpty" data-t="log_empty"></p>
+    <ul class="log" id="log"></ul>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <div class="card">
+    <h2 data-t="ask_h"></h2>
+    <p class="note" data-t="ask_p"></p>
+    <div class="chips qchips" id="qchips" style="margin-top:10px"></div>
+    <div class="chat" id="chat"></div>
+    <form class="ask" id="askF"><input id="q" data-tp="placeholder" autocomplete="off"><button type="button" id="mic" hidden>🎤</button><button type="submit" data-t="ask_btn"></button></form>
+    <label class="opt"><input type="checkbox" id="autoSpeak" checked> <span data-t="auto"></span></label>
+  </div>
+  <div class="card">
+    <h2 data-t="chart_h"></h2>
+    <p class="note" data-t="chart_p"></p>
+    <label class="drop"><input type="file" id="img" accept="image/*"><span data-t="img_btn"></span></label>
+    <p class="note" style="margin-top:14px" data-t="csv_p"></p>
+    <label class="drop"><input type="file" id="csv" accept=".csv,text/csv"><span data-t="csv_btn"></span></label>
+    <p class="warn" data-t="warn"></p>
+  </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fill=(s,o)=>String(s??'').replace(/\{(\w+)\}/g,(m,k)=>o[k]??'');
+const EN={alerts_sw:'Voice alerts',mk_crypto:'Crypto',mk_forex:'Forex / Gold',mk_india:'India',search_p:'Any symbol…',v_zone:'Zone chart',speak:'▶ Explain aloud',stop:'■ Stop',tH:'Liquidity heatmap',tZ:'Buy/sell zones',tL:'Liquidity lines',tT:'Trendlines',tP:'Up/down paths',
+outlook_h:'Where can the market go?',bulls:'Buyers {n}%',bears:'Sellers {n}%',v_up:'Signals lean up',v_down:'Signals lean down',v_flat:'Mixed signals, wait for a clear move',sc_up:'▲ Up move',sc_down:'▼ Down move',trig:'If',tgt:'Target',inv:'Wrong if',trig_hold:'price holds the buy zone {a}',trig_break:'price closes above {a}',trig_rej:'price is rejected at the sell zone {a}',trig_lose:'price closes below {a}',below:'below {a}',above:'above {a}',
+r_trend_up:'Trend is up: price is above the 20 and 50 EMA.',r_trend_down:'Trend is down: price is below the 20 and 50 EMA.',r_side:'The EMAs are flat and tangled, so the trend is unclear.',r_hhhl:'Higher highs and higher lows are forming — buyers control the structure.',r_lhll:'Lower highs and lower lows are forming — sellers control the structure.',r_above_poc:'Price is above the busiest level {p}, where most people bought.',r_below_poc:'Price is below the busiest level {p}, so those buyers are now losing.',r_rsi_ob:'RSI {r} is overbought — a pullback is common from here.',r_rsi_os:'RSI {r} is oversold — a bounce is common from here.',r_rsi_bull:'RSI {r} is above 50, momentum favours buyers.',r_rsi_bear:'RSI {r} is below 50, momentum favours sellers.',r_liq_up:'The nearest liquidity is above at {p}; price is often pulled toward resting stop-losses.',r_liq_dn:'The nearest liquidity is below at {p}; price is often pulled toward resting stop-losses.',r_at_buy:'Price is close to the buy zone, where buyers stepped in before.',r_at_sell:'Price is close to the sell zone, where sellers stepped in before.',r_vol_buy:'Recent volume is bigger on green candles — buyers are more active.',r_vol_sell:'Recent volume is bigger on red candles — sellers are more active.',
+levels_h:'Distance to each level',sell_zone:'Sell zone',buy_zone:'Buy zone',liq_up:'Liquidity above',liq_dn:'Liquidity below',poc:'Most entries (POC)',away:'{d}% away',here:'Price is here now',log_h:'Alerts',log_empty:'No alerts yet. Turn on voice alerts — when price reaches liquidity or a zone, it is spoken aloud and listed here.',
+a_liq_up:'{sym}: price {p} reached liquidity above at {l}. Stop-losses rest here — expect a sharp move or a reversal.',a_liq_dn:'{sym}: price {p} reached liquidity below at {l}. Stop-losses rest here — expect a sharp move or a reversal.',a_buy:'{sym}: price {p} entered the buy zone {l}. Watch for buyers to step in.',a_sell:'{sym}: price {p} entered the sell zone {l}. Watch for sellers to step in.',a_poc:'{sym}: price {p} is at the busiest level {l}, where most people entered.',al_on:'Voice alerts are on. I will speak when price reaches liquidity or a zone.',
+ask_h:'Ask the AI',ask_p:'Ask anything about stocks, forex, gold or crypto. Answers use the analysis above.',placeholder:'e.g. Will it go up from here?',ask_btn:'Ask',auto:'Read answers aloud automatically',chart_h:'Check your own chart',chart_p:'Upload a screenshot from TradingView or any app — the AI finds the zones and explains why.',img_btn:'📷 Choose a chart screenshot',csv_p:'Or load CSV data exported from TradingView (time, open, high, low, close, volume).',csv_btn:'📄 Choose a CSV file',
+warn:'Crypto loads live from Binance; gold, forex and Indian markets come from Yahoo Finance and can be about 15 minutes late. When no live feed is reachable, sample data that moves like a live market is shown, and the label under the price always says which. Research only, not investment advice — the decision and the risk are yours.',
+candles:'candles',thinking:'Thinking…',err:'No answer came back, please ask again.',rate:'Too many questions right now, try again shortly.',no_ai:'The AI is not available here yet.',no_key:'The AI is not set up yet: add ANTHROPIC_API_KEY in Vercel settings.',liq:'Liquidity',c1:'Will it go up or down from here?',c2:'Why this trade? Explain the reasons',c3:'Where should stop-loss and target be?',c4:'Where is the liquidity?',src_live:'Live · {n} · {tf}',src_sample:'Sample data moving like live (demo), not real prices',src_user:'Your CSV data',csv_bad:'This CSV has no open, high, low, close columns. Use "Export chart data" in TradingView.',csv_short:'At least 60 candles are needed.',img_q:'Find the buy zone, sell zone and liquidity in my chart, say where it can go up or down, and explain why.',translating:'Translating…',tv_blocked:'The TradingView chart opens on your own website. Inside Claude it is blocked, so use the zone chart here.',tv_note:'TradingView chart with its own drawing tools. Our zones and lines are on the zone chart.',
+s_intro:'{sym} on {src}. Price is {p}.',s_disc:'This is research only, not investment advice.'};
+const HI={alerts_sw:'बोलकर अलर्ट',mk_crypto:'क्रिप्टो',mk_forex:'फ़ॉरेक्स / गोल्ड',mk_india:'इंडिया',search_p:'कोई भी सिंबल…',v_zone:'ज़ोन चार्ट',speak:'▶ बोलकर समझाओ',stop:'■ रोकें',tH:'लिक्विडिटी हीटमैप',tZ:'बाय/सेल ज़ोन',tL:'लिक्विडिटी लाइन',tT:'ट्रेंडलाइन',tP:'ऊपर/नीचे का रास्ता',
+outlook_h:'मार्केट किधर जा सकता है?',bulls:'ख़रीदार {n}%',bears:'बेचने वाले {n}%',v_up:'संकेत ऊपर की तरफ़ हैं',v_down:'संकेत नीचे की तरफ़ हैं',v_flat:'संकेत मिले-जुले हैं, साफ़ चाल का इंतज़ार करें',sc_up:'▲ ऊपर की चाल',sc_down:'▼ नीचे की चाल',trig:'अगर',tgt:'टारगेट',inv:'ग़लत होगा अगर',trig_hold:'भाव बाय ज़ोन {a} पर टिका रहे',trig_break:'भाव {a} के ऊपर बंद हो',trig_rej:'भाव सेल ज़ोन {a} से पलट जाए',trig_lose:'भाव {a} के नीचे बंद हो',below:'{a} के नीचे',above:'{a} के ऊपर',
+r_trend_up:'ट्रेंड ऊपर का है: भाव 20 और 50 EMA के ऊपर है।',r_trend_down:'ट्रेंड नीचे का है: भाव 20 और 50 EMA के नीचे है।',r_side:'EMA सपाट और उलझे हुए हैं, ट्रेंड साफ़ नहीं है।',r_hhhl:'ऊँचे हाई और ऊँचे लो बन रहे हैं — ख़रीदारों का कंट्रोल है।',r_lhll:'नीचे हाई और नीचे लो बन रहे हैं — बेचने वालों का कंट्रोल है।',r_above_poc:'भाव सबसे भीड़ वाले लेवल {p} के ऊपर है, जहाँ सबसे ज़्यादा लोगों ने ख़रीदा।',r_below_poc:'भाव सबसे भीड़ वाले लेवल {p} के नीचे है, वहाँ के ख़रीदार अब घाटे में हैं।',r_rsi_ob:'RSI {r} ओवरबॉट है — यहाँ से अक्सर गिरावट आती है।',r_rsi_os:'RSI {r} ओवरसोल्ड है — यहाँ से अक्सर उछाल आता है।',r_rsi_bull:'RSI {r} पचास के ऊपर है, रफ़्तार ख़रीदारों के साथ है।',r_rsi_bear:'RSI {r} पचास के नीचे है, रफ़्तार बेचने वालों के साथ है।',r_liq_up:'सबसे नज़दीकी लिक्विडिटी ऊपर {p} पर है; भाव अक्सर जमा स्टॉप-लॉस की तरफ़ खिंचता है।',r_liq_dn:'सबसे नज़दीकी लिक्विडिटी नीचे {p} पर है; भाव अक्सर जमा स्टॉप-लॉस की तरफ़ खिंचता है।',r_at_buy:'भाव बाय ज़ोन के पास है, जहाँ पहले ख़रीदार आए थे।',r_at_sell:'भाव सेल ज़ोन के पास है, जहाँ पहले बिकवाली आई थी।',r_vol_buy:'हाल में हरी कैंडल पर वॉल्यूम ज़्यादा है — ख़रीदार ज़्यादा सक्रिय हैं।',r_vol_sell:'हाल में लाल कैंडल पर वॉल्यूम ज़्यादा है — बेचने वाले ज़्यादा सक्रिय हैं।',
+levels_h:'हर लेवल कितनी दूर',sell_zone:'सेल ज़ोन',buy_zone:'बाय ज़ोन',liq_up:'ऊपर की लिक्विडिटी',liq_dn:'नीचे की लिक्विडिटी',poc:'सबसे ज़्यादा एंट्री (POC)',away:'{d}% दूर',here:'भाव अभी यहीं है',log_h:'अलर्ट',log_empty:'अभी कोई अलर्ट नहीं। बोलकर अलर्ट चालू करें — भाव जब लिक्विडिटी या किसी ज़ोन पर पहुँचेगा, तो बोलकर बताया जाएगा और यहाँ दिखेगा।',
+a_liq_up:'{sym}: भाव {p} ऊपर की लिक्विडिटी {l} पर पहुँच गया है। यहाँ स्टॉप-लॉस जमा हैं — तेज़ चाल या पलटाव आ सकता है।',a_liq_dn:'{sym}: भाव {p} नीचे की लिक्विडिटी {l} पर पहुँच गया है। यहाँ स्टॉप-लॉस जमा हैं — तेज़ चाल या पलटाव आ सकता है।',a_buy:'{sym}: भाव {p} बाय ज़ोन {l} में आ गया है। देखिए ख़रीदार आते हैं या नहीं।',a_sell:'{sym}: भाव {p} सेल ज़ोन {l} में आ गया है। देखिए बिकवाली आती है या नहीं।',a_poc:'{sym}: भाव {p} सबसे भीड़ वाले लेवल {l} पर है, जहाँ सबसे ज़्यादा लोग एंटर हुए।',al_on:'बोलकर अलर्ट चालू हैं। भाव लिक्विडिटी या ज़ोन पर पहुँचते ही मैं बताऊँगा।',
+ask_h:'AI से पूछिए',ask_p:'शेयर, फ़ॉरेक्स, गोल्ड या क्रिप्टो — कुछ भी पूछें। जवाब ऊपर के एनालिसिस से आएगा।',placeholder:'जैसे: यहाँ से ऊपर जाएगा या नीचे?',ask_btn:'पूछें',auto:'जवाब अपने आप बोलकर सुनाओ',chart_h:'अपना चार्ट जाँचिए',chart_p:'TradingView या किसी भी ऐप का स्क्रीनशॉट डालें — AI ज़ोन ढूंढकर कारण भी बताएगा।',img_btn:'📷 चार्ट का स्क्रीनशॉट चुनें',csv_p:'या TradingView से निकाला CSV डेटा डालें (time, open, high, low, close, volume)।',csv_btn:'📄 CSV फ़ाइल चुनें',
+warn:'क्रिप्टो का भाव Binance से लाइव आता है; गोल्ड, फ़ॉरेक्स और इंडियन मार्केट Yahoo Finance से आते हैं और लगभग 15 मिनट पीछे हो सकते हैं। जहाँ लाइव फ़ीड नहीं मिलता, वहाँ लाइव जैसा चलता नमूना डेटा दिखता है, और भाव के नीचे हमेशा लिखा रहता है कि कौन सा। ये सिर्फ़ रिसर्च है, निवेश सलाह नहीं — फ़ैसला और जोखिम आपका।',
+candles:'कैंडल',thinking:'सोच रहा हूँ…',err:'जवाब नहीं आ पाया, दोबारा पूछें।',rate:'अभी बहुत सवाल हो गए, थोड़ी देर बाद पूछें।',no_ai:'AI अभी यहाँ उपलब्ध नहीं है।',no_key:'AI अभी सेट नहीं है: Vercel की सेटिंग में ANTHROPIC_API_KEY डालें।',liq:'लिक्विडिटी',c1:'यहाँ से ऊपर जाएगा या नीचे?',c2:'ये ट्रेड क्यों? कारण समझाओ',c3:'स्टॉप-लॉस और टारगेट कहाँ रखें?',c4:'लिक्विडिटी कहाँ है?',src_live:'लाइव · {n} · {tf}',src_sample:'लाइव जैसा चलता नमूना डेटा (डेमो), असली भाव नहीं',src_user:'आपका CSV डेटा',csv_bad:'इस CSV में open, high, low, close कॉलम नहीं मिले। TradingView में "Export chart data" से फ़ाइल बनाएँ।',csv_short:'कम से कम 60 कैंडल चाहिए।',img_q:'मेरे चार्ट में बाय ज़ोन, सेल ज़ोन और लिक्विडिटी बताओ, ये ऊपर या नीचे कहाँ जा सकता है, और क्यों।',translating:'अनुवाद हो रहा है…',tv_blocked:'TradingView चार्ट आपकी अपनी वेबसाइट पर खुलेगा। Claude के अंदर ये बंद है, इसलिए यहाँ ज़ोन चार्ट देखें।',tv_note:'TradingView चार्ट, उसके अपने ड्रॉइंग टूल के साथ। हमारे ज़ोन और लाइन ज़ोन चार्ट पर हैं।',
+s_intro:'{sym}, {src}। भाव {p} है।',s_disc:'ये सिर्फ़ रिसर्च है, निवेश सलाह नहीं।'};
+const LANGS=[['hi','हिंदी','Hindi','hi-IN'],['en','English','English','en-IN'],['mr','मराठी','Marathi','mr-IN'],['gu','ગુજરાતી','Gujarati','gu-IN'],['bn','বাংলা','Bengali','bn-IN'],['pa','ਪੰਜਾਬੀ','Punjabi','pa-IN'],['ta','தமிழ்','Tamil','ta-IN'],['te','తెలుగు','Telugu','te-IN'],['kn','ಕನ್ನಡ','Kannada','kn-IN'],['ml','മലയാളം','Malayalam','ml-IN'],['ur','اردو','Urdu','ur-PK'],['ar','العربية','Arabic','ar-SA'],['es','Español','Spanish','es-ES'],['fr','Français','French','fr-FR'],['de','Deutsch','German','de-DE'],['ru','Русский','Russian','ru-RU'],['zh','中文','Chinese','zh-CN'],['ja','日本語','Japanese','ja-JP']];
+let L='hi',T=HI;const LG=()=>LANGS.find(x=>x[0]==L);
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const MK={crypto:['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT'],forex:['XAUUSD','XAGUSD','EURUSD','GBPUSD','USDJPY'],india:['NIFTY','BANKNIFTY','SENSEX','RELIANCE','HDFCBANK','TCS']};
+const YS={XAUUSD:'GC=F',XAGUSD:'SI=F',EURUSD:'EURUSD=X',GBPUSD:'GBPUSD=X',USDJPY:'JPY=X',NIFTY:'^NSEI',BANKNIFTY:'^NSEBANK',SENSEX:'^BSESN',RELIANCE:'RELIANCE.NS',HDFCBANK:'HDFCBANK.NS',TCS:'TCS.NS'};
+const TV={XAUUSD:'OANDA:XAUUSD',XAGUSD:'OANDA:XAGUSD',EURUSD:'FX:EURUSD',GBPUSD:'FX:GBPUSD',USDJPY:'FX:USDJPY',NIFTY:'NSE:NIFTY',BANKNIFTY:'NSE:BANKNIFTY',SENSEX:'BSE:SENSEX'};
+const BASE={BTCUSDT:96000,ETHUSDT:3400,SOLUSDT:185,XRPUSDT:2.3,XAUUSD:4200,XAGUSD:50,EURUSD:1.16,GBPUSD:1.33,USDJPY:152,NIFTY:26000,BANKNIFTY:59000,SENSEX:85000,RELIANCE:1500,HDFCBANK:1000,TCS:3200};
+let mkt='crypto',sym='BTCUSDT',tf='1h',view='zone',C=[],A=null,src={k:'sample'},hist=[],timer=null,req=0,alertsOn=store.get('tz_alerts')=='1',fired={},ticks=0;
+const dec=p=>p<5?4:p<200?2:p<5000?1:0;
+const f=p=>Number(p).toLocaleString('en-IN',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
+const srcText=()=>src.k=='live'?fill(T.src_live,{n:src.n,tf}):src.k=='user'?T.src_user:T.src_sample;
+function seedR(name){let s=[...name].reduce((a,c)=>a*31+c.charCodeAt(0)%997,7)%2147483646+1;return()=>(s=s*16807%2147483647)/2147483647}
+let rnd=Math.random;
+function gen(name,base){const r=seedR(name+tf);let p=base,v=base*.006,d=0,out=[];for(let i=0;i<170;i++){if(i%28==0)d=(r()-.48)*v*.5;const o=p;let c=o+d+(r()-.5)*2*v;if(r()<.05)c=o+(r()<.5?-1:1)*v*(2.5+r()*2);out.push({o,h:Math.max(o,c)+r()*v*.7,l:Math.min(o,c)-r()*v*.7,c,v:Math.round((400+r()*900)*(1+Math.abs(c-o)/v))});p=c}return out}
+function ema(a,n){const k=2/(n+1);let e=a[0];return a.map(x=>e=x*k+e*(1-k))}
+function analyse(C){const n=C.length,last=C[n-1].c,atr=C.slice(-14).reduce((a,x)=>a+x.h-x.l,0)/14||last*.005;const SH=[],SL=[];for(let i=3;i<n-3;i++){let hi=1,lo=1;for(let j=i-3;j<=i+3;j++){if(j==i)continue;if(C[j].h>=C[i].h)hi=0;if(C[j].l<=C[i].l)lo=0}if(hi)SH.push({i,p:C[i].h});if(lo)SL.push({i,p:C[i].l})}
+const pts=[...SH,...SL].sort((a,b)=>a.p-b.p),lv=[];for(const q of pts){const g=lv[lv.length-1];if(g&&q.p-g.p<atr*.6){g.t++;g.sum+=q.p;g.p=g.sum/g.t}else lv.push({p:q.p,sum:q.p,t:1})}const levels=lv.filter(l=>l.t>=2).map(l=>({p:l.p,k:l.p>last?'res':'sup'}));
+const liq=[];const eq=(S,up)=>{for(let a=0;a<S.length;a++)for(let b=a+1;b<S.length;b++){if(Math.abs(S[a].p-S[b].p)<atr*.3){const p=up?Math.max(S[a].p,S[b].p):Math.min(S[a].p,S[b].p);if(!C.slice(S[b].i+1).some(x=>up?x.c>p:x.c<p)&&!liq.some(z=>Math.abs(z.p-p)<atr*.3))liq.push({p,i:S[a].i,up,eq:1})}}};eq(SH,1);eq(SL,0);
+const lastH=[...SH].reverse().find(s=>!C.slice(s.i+1).some(x=>x.c>s.p)),lastL=[...SL].reverse().find(s=>!C.slice(s.i+1).some(x=>x.c<s.p));if(lastH&&!liq.some(z=>Math.abs(z.p-lastH.p)<atr*.3))liq.push({p:lastH.p,i:lastH.i,up:1,eq:0});if(lastL&&!liq.some(z=>Math.abs(z.p-lastL.p)<atr*.3))liq.push({p:lastL.p,i:lastL.i,up:0,eq:0});
+const avgB=C.reduce((a,x)=>a+Math.abs(x.c-x.o),0)/n,zones=[];for(let i=1;i<n-1;i++){const x=C[i],b=x.c-x.o;if(Math.abs(b)>2*avgB){const pc=C[i-1],z={i:i-1,lo:pc.l,hi:pc.h,k:b>0?'buy':'sell'};const later=C.slice(i+1);const dead=z.k=='buy'?later.some(y=>y.c<z.lo):later.some(y=>y.c>z.hi);if(!dead&&(z.k=='buy'?z.hi<last+atr*.2:z.lo>last-atr*.2))zones.push(z)}}
+const lo=Math.min(...C.map(x=>x.l)),hi=Math.max(...C.map(x=>x.h)),B=40,bw=(hi-lo)/B||1,prof=Array(B).fill(0),sw=Array(B).fill(0);C.forEach(x=>{const a=Math.max(0,Math.floor((x.l-lo)/bw)),b=Math.min(B-1,Math.floor((x.h-lo)/bw));for(let k=a;k<=b;k++)prof[k]+=(x.v||1)/(b-a+1)});[...SH,...SL].forEach(s=>sw[Math.min(B-1,Math.floor((s.p-lo)/bw))]++);liq.forEach(z=>sw[Math.min(B-1,Math.max(0,Math.floor((z.p-lo)/bw)))]+=2);
+const mp=Math.max(...prof),ms=Math.max(1,...sw),heat=prof.map((v,k)=>.55*v/mp+.45*sw[k]/ms);const pk=prof.indexOf(mp),poc=lo+bw*(pk+.5);
+const cl=C.map(x=>x.c),e20=ema(cl,20),e50=ema(cl,50);let g=0,l2=0;for(let i=n-14;i<n;i++){const d=cl[i]-cl[i-1];d>0?g+=d:l2-=d}const rsi=100-100/(1+g/(l2||1e-9));
+const bias=e20[n-1]>e50[n-1]&&last>e20[n-1]?'up':e20[n-1]<e50[n-1]&&last<e20[n-1]?'down':'side';
+const near=(arr,below)=>arr.filter(z=>below?z.hi<=last+atr*.2:z.lo>=last-atr*.2).sort((a,b)=>below?b.hi-a.hi:a.lo-b.lo)[0];
+let buy=near(zones.filter(z=>z.k=='buy'),1),sell=near(zones.filter(z=>z.k=='sell'),0);const sup=levels.filter(l=>l.k=='sup').sort((a,b)=>b.p-a.p)[0],res=levels.filter(l=>l.k=='res').sort((a,b)=>a.p-b.p)[0];
+if(!buy&&sup)buy={lo:sup.p-atr*.3,hi:sup.p+atr*.3,k:'buy',i:n-40};if(!sell&&res)sell={lo:res.p-atr*.3,hi:res.p+atr*.3,k:'sell',i:n-40};
+const liqUp=liq.filter(z=>z.up&&z.p>last).sort((a,b)=>a.p-b.p)[0],liqDn=liq.filter(z=>!z.up&&z.p<last).sort((a,b)=>b.p-a.p)[0];
+const h2=SH.slice(-2),l2s=SL.slice(-2),hh=h2.length==2&&h2[1].p>h2[0].p,hl=l2s.length==2&&l2s[1].p>l2s[0].p,lh=h2.length==2&&!hh,ll=l2s.length==2&&!hl;
+const R=[];const add=(d,k,o)=>R.push({d,k,o:o||{}});
+add(bias=='up'?2:bias=='down'?-2:0,bias=='up'?'r_trend_up':bias=='down'?'r_trend_down':'r_side');
+if(hh&&hl)add(1,'r_hhhl');else if(lh&&ll)add(-1,'r_lhll');
+add(last>poc?1:-1,last>poc?'r_above_poc':'r_below_poc',{p:f(poc)});
+if(rsi>70)add(-1,'r_rsi_ob',{r:Math.round(rsi)});else if(rsi<30)add(1,'r_rsi_os',{r:Math.round(rsi)});else add(rsi>=50?.5:-.5,rsi>=50?'r_rsi_bull':'r_rsi_bear',{r:Math.round(rsi)});
+const du=liqUp?liqUp.p-last:1e18,dd=liqDn?last-liqDn.p:1e18;if(liqUp||liqDn)du<dd?add(1,'r_liq_up',{p:f(liqUp.p)}):add(-1,'r_liq_dn',{p:f(liqDn.p)});
+if(buy&&last-buy.hi<atr)add(1,'r_at_buy');if(sell&&sell.lo-last<atr)add(-1,'r_at_sell');
+let vu=0,vd=0;C.slice(-10).forEach(x=>x.c>=x.o?vu+=x.v||1:vd+=x.v||1);if(vu>vd*1.3)add(1,'r_vol_buy');else if(vd>vu*1.3)add(-1,'r_vol_sell');
+const score=R.reduce((a,r)=>a+r.d,0),bull=Math.round(Math.max(10,Math.min(90,50+score*8)));
+const upT=liqUp?liqUp.p:sell?sell.lo:last+2*atr,dnT=liqDn?liqDn.p:buy?buy.hi:last-2*atr;
+const up={trig:buy&&last-buy.hi<1.5*atr?['trig_hold',f(buy.lo)+' – '+f(buy.hi)]:['trig_break',f(res&&res.p<upT?res.p:last+.5*atr)],tgt:upT,inv:buy?buy.lo:dnT};
+const dn={trig:sell&&sell.lo-last<1.5*atr?['trig_rej',f(sell.lo)+' – '+f(sell.hi)]:['trig_lose',f(sup&&sup.p>dnT?sup.p:last-.5*atr)],tgt:dnT,inv:sell?sell.hi:upT};
+return{n,last,atr,levels,liq,zones,heat,lo,hi,bw,poc,rsi,bias,e20:e20[n-1],e50:e50[n-1],buy,sell,liqUp,liqDn,SH,SL,R,score,bull,up,dn,chg:(last-C[Math.max(0,n-25)].c)/C[Math.max(0,n-25)].c*100}}
+const lean=()=>A.score>=2?'v_up':A.score<=-2?'v_down':'v_flat';
+function scLine(s,inv){return `${T.trig} ${fill(T[s.trig[0]],{a:s.trig[1]})}. ${T.tgt} ${f(s.tgt)}. ${T.inv} ${fill(T[inv],{a:f(s.inv)})}.`}
+function summaryText(){const a=A,t=[fill(T.s_intro,{sym,src:srcText(),p:f(a.last)}),T[lean()]+'.',T.sc_up.slice(2)+': '+scLine(a.up,'below'),T.sc_down.slice(2)+': '+scLine(a.dn,'above')];[...a.R].sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)).slice(0,4).forEach(r=>t.push(fill(T[r.k],r.o)));t.push(T.s_disc);return t.join(' ')}
+function levelList(){const a=A,o=[];if(a.sell)o.push({k:'sell',name:T.sell_zone,lo:a.sell.lo,hi:a.sell.hi,col:'var(--sell)'});if(a.liqUp)o.push({k:'liq_up',name:T.liq_up,lo:a.liqUp.p,hi:a.liqUp.p,col:'var(--liq)'});o.push({k:'poc',name:T.poc,lo:a.poc,hi:a.poc,col:'var(--poc)'});if(a.liqDn)o.push({k:'liq_dn',name:T.liq_dn,lo:a.liqDn.p,hi:a.liqDn.p,col:'var(--liq)'});if(a.buy)o.push({k:'buy',name:T.buy_zone,lo:a.buy.lo,hi:a.buy.hi,col:'var(--buy)'});return o}
+function renderPanel(){const a=A;$('symName').textContent=sym;$('src').textContent=srcText();$('px').textContent=f(a.last);$('chg').textContent=(a.chg>=0?'+':'')+a.chg.toFixed(2)+'%';$('chg').className='qc num '+(a.chg>=0?'up':'dn');
+$('bullP').textContent=fill(T.bulls,{n:a.bull});$('bearP').textContent=fill(T.bears,{n:100-a.bull});$('meter').style.width=a.bull+'%';$('verdict').textContent=T[lean()];$('verdict').className='verdict '+(a.score>=2?'up':a.score<=-2?'dn':'');
+const box=(cls,h,s,inv)=>`<div class="${cls}"><h3 class="${cls=='u'?'up':'dn'}">${esc(h)}</h3><dl><dt>${esc(T.trig)}</dt><dd>${esc(fill(T[s.trig[0]],{a:s.trig[1]}))}</dd><dt>${esc(T.tgt)}</dt><dd class="num">${f(s.tgt)}</dd><dt>${esc(T.inv)}</dt><dd>${esc(fill(T[inv],{a:f(s.inv)}))}</dd></dl></div>`;
+$('sc').innerHTML=box('u',T.sc_up,a.up,'below')+box('d',T.sc_down,a.dn,'above');
+$('why').innerHTML=[...a.R].sort((x,y)=>y.d-x.d).map(r=>`<li><b class="${r.d>0?'up':r.d<0?'dn':''}">${r.d>0?'▲':r.d<0?'▼':'•'}</b><span>${esc(fill(T[r.k],r.o))}</span></li>`).join('');
+renderLevels();$('summary')}
+function renderLevels(){const a=A;$('lv').innerHTML=levelList().map(l=>{const inside=a.last>=l.lo-a.atr*.25&&a.last<=l.hi+a.atr*.25,dist=inside?0:Math.min(Math.abs(a.last-l.lo),Math.abs(a.last-l.hi)),pct=dist/a.last*100,fillW=Math.max(4,100-dist/(a.atr*5)*100);return `<div class="${inside?'hot':''}"><small>${esc(l.name)}</small><strong class="num">${l.lo==l.hi?f(l.lo):f(l.lo)+' – '+f(l.hi)}</strong><span><i style="width:${Math.min(100,fillW)}%;background:${l.col}"></i></span><em>${esc(inside?T.here:fill(T.away,{d:pct.toFixed(2)}))}</em></div>`}).join('')}
+// chart
+const svg=$('svg'),stage=$('stage');
+const INF=[[0,[18,10,42]],[.35,[91,26,138]],[.6,[194,48,107]],[.8,[242,112,42]],[1,[255,210,63]]];
+function heatCol(t){for(let i=1;i<INF.length;i++)if(t<=INF[i][0]){const[a,ca]=INF[i-1],[b,cb]=INF[i],k=(t-a)/(b-a);return `rgb(${ca.map((c,j)=>Math.round(c+(cb[j]-c)*k)).join(',')})`}return 'rgb(255,210,63)'}
+function draw(){if(!A||view!='zone')return;const W=stage.clientWidth,H=stage.clientHeight,a=A,n=C.length,R=W<560?78:100,Tp=14,Bm=24,pw=W-R,ph=H-Tp-Bm,FUT=Math.min(110,pw*.16);const vis=W<560?Math.min(n,70):Math.min(n,170),s0=n-vis,cw=(pw-FUT)/vis;const D=C.slice(s0);let lo=Math.min(...D.map(x=>x.l)),hi=Math.max(...D.map(x=>x.h));[a.up.tgt,a.dn.tgt].forEach(p=>{lo=Math.min(lo,p);hi=Math.max(hi,p)});const pad=(hi-lo)*.05||1;lo-=pad;hi+=pad;const y=p=>Tp+(hi-p)/(hi-lo)*ph,X=i=>(i-s0)*cw+cw/2;let o='<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker><clipPath id="pc"><rect x="0" y="${Tp}" width="${pw}" height="${ph}"/></clipPath></defs>';
+if($('tH').checked)a.heat.forEach((h,k)=>{const p1=a.lo+a.bw*k,p2=p1+a.bw;if(p2<lo||p1>hi)return;const t=Math.pow(h,1.4);o+=`<rect x="0" y="${y(p2)}" width="${pw}" height="${Math.max(1,y(p1)-y(p2)+.5)}" fill="${heatCol(t)}" opacity="${(.06+.5*t).toFixed(3)}"/>`});
+for(let k=0;k<=5;k++){const p=lo+(hi-lo)*k/5;o+=`<line x1="0" x2="${pw}" y1="${y(p)}" y2="${y(p)}" stroke="#ffffff" stroke-opacity=".06"/><text x="${pw+8}" y="${y(p)+4}" fill="#77768f">${f(p)}</text>`}
+o+=`<line x1="${pw-FUT}" x2="${pw-FUT}" y1="${Tp}" y2="${Tp+ph}" stroke="#fff" stroke-opacity=".08" stroke-dasharray="3 5"/>`;
+if($('tZ').checked)[a.buy,a.sell].forEach(z=>{if(!z)return;const x0=Math.max(0,X(Math.max(z.i,s0))-cw/2),col=z.k=='buy'?'#2ee6a6':'#ff4d6d';o+=`<rect x="${x0}" y="${y(z.hi)}" width="${pw-x0}" height="${Math.max(3,y(z.lo)-y(z.hi))}" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-opacity=".7"/><text x="${x0+8}" y="${z.k=='buy'?y(z.lo)+16:y(z.hi)-7}" fill="${col}" font-weight="700">${esc(z.k=='buy'?T.buy_zone:T.sell_zone)}</text>`});
+if($('tT').checked)[[a.SH,'#ff8fa3'],[a.SL,'#7ff5cf']].forEach(([S,col])=>{const q=S.slice(-2);if(q.length<2||q[0].i<s0-40)return;const sl=(q[1].p-q[0].p)/(q[1].i-q[0].i),i0=Math.max(q[0].i,s0),i1=n-1+FUT/cw;o+=`<line clip-path="url(#pc)" x1="${X(i0)}" y1="${y(q[0].p+sl*(i0-q[0].i))}" x2="${X(i1)}" y2="${y(q[0].p+sl*(i1-q[0].i))}" stroke="${col}" stroke-width="1.6" stroke-opacity=".85"/>`;q.forEach(s=>{if(s.i>=s0)o+=`<circle cx="${X(s.i)}" cy="${y(s.p)}" r="3.5" fill="${col}"/>`})});
+D.forEach((x,j)=>{const col=x.c>=x.o?'#2ee6a6':'#ff4d6d',cx=X(s0+j),bw=Math.max(1,cw*.6);o+=`<line x1="${cx}" x2="${cx}" y1="${y(x.h)}" y2="${y(x.l)}" stroke="${col}"/><rect x="${cx-bw/2}" y="${y(Math.max(x.o,x.c))}" width="${bw}" height="${Math.max(1,Math.abs(y(x.o)-y(x.c)))}" fill="${col}"/>`});
+if($('tL').checked)a.liq.forEach(z=>{if(z.p<lo||z.p>hi)return;const x0=Math.max(0,X(Math.max(z.i,s0)));o+=`<line x1="${x0}" x2="${pw}" y1="${y(z.p)}" y2="${y(z.p)}" stroke="#ffd23f" stroke-width="1.6" stroke-dasharray="7 5"/><text x="${x0+4}" y="${y(z.p)+(z.up?-7:16)}" fill="#ffd23f" font-weight="700">${esc(T.liq)}${z.eq?' ●●':''}</text>`});
+const xl=X(n-1),yl=y(a.last);if($('tP').checked)[[a.up.tgt,'#2ee6a6','▲'],[a.dn.tgt,'#ff4d6d','▼']].forEach(([p,col,ch])=>{const x2=pw-12,mx=xl+(x2-xl)*.45;o+=`<path d="M${xl} ${yl} Q${mx} ${yl} ${x2} ${y(p)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#ah)"/><text x="${x2-4}" y="${y(p)+(ch=='▲'?-10:20)}" text-anchor="end" fill="${col}" font-weight="700">${ch} ${f(p)}</text>`});
+o+=`<circle cx="${xl}" cy="${yl}" r="5" fill="#fff"/><circle cx="${xl}" cy="${yl}" r="11" fill="none" stroke="#fff" stroke-opacity=".35"><animate attributeName="r" values="6;14;6" dur="2s" repeatCount="indefinite"/></circle>`;
+const pills=[{p:a.last,bg:'#f1f0f7',fg:'#07070c'}];if(a.liqUp)pills.push({p:a.liqUp.p,bg:'#ffd23f',fg:'#141000'});if(a.liqDn)pills.push({p:a.liqDn.p,bg:'#ffd23f',fg:'#141000'});if(a.sell)pills.push({p:a.sell.lo,bg:'#ff4d6d',fg:'#fff'});if(a.buy)pills.push({p:a.buy.hi,bg:'#2ee6a6',fg:'#04130c'});pills.push({p:a.poc,bg:'#a78bfa',fg:'#0b0618'});
+const ps=pills.filter(q=>q.p>=lo&&q.p<=hi).map(q=>({...q,y:y(q.p)})).sort((u,v)=>u.y-v.y);for(let i=1;i<ps.length;i++)if(ps[i].y<ps[i-1].y+20)ps[i].y=ps[i-1].y+20;ps.forEach(q=>{o+=`<rect x="${pw+4}" y="${q.y-9}" width="${R-8}" height="18" rx="9" fill="${q.bg}"/><text x="${pw+R/2}" y="${q.y+4}" text-anchor="middle" fill="${q.fg}" style="stroke:none" font-weight="700">${f(q.p)}</text>`});
+o+=`<text x="10" y="${H-8}" fill="#77768f">${vis} ${esc(T.candles)} · ${tf}</text>`;svg.innerHTML=o}
+const ro=new ResizeObserver(draw);ro.observe(stage);['tH','tZ','tL','tT','tP'].forEach(id=>$(id).onchange=draw);
+// alerts
+let toastT=null;
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,7000)}
+function checkAlerts(quiet){const a=A,th=a.atr*.3;levelList().forEach(l=>{const id=l.k+':'+l.lo.toPrecision(6),near=a.last>=l.lo-th&&a.last<=l.hi+th,far=a.last<l.lo-a.atr*1.2||a.last>l.hi+a.atr*1.2;if(far)delete fired[id];if(!near||fired[id])return;fired[id]=1;if(quiet)return;const msg=fill(T['a_'+l.k],{sym,p:f(a.last),l:l.lo==l.hi?f(l.lo):f(l.lo)+' – '+f(l.hi)});const li=document.createElement('li'),tm=document.createElement('time');tm.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});li.append(tm,msg);$('log').prepend(li);while($('log').children.length>12)$('log').lastChild.remove();$('logEmpty').hidden=true;if(alertsOn){toast('🔔 '+msg);say(msg)}})}
+function setAlerts(on){alertsOn=on;store.set('tz_alerts',on?'1':'0');$('alertSw').setAttribute('aria-checked',on)}
+$('alertSw').onclick=()=>{setAlerts(!alertsOn);if(alertsOn){say(T.al_on);toast('🔔 '+T.al_on)}else hush()};
+// data
+function load(newC,s,quiet){const sameSym=C.length&&s.k==src.k&&s.sym==src.sym;C=newC;src={...s,sym};A=analyse(C);renderPanel();draw();checkAlerts(quiet||!sameSym)}
+async function getJSON(url){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(to)}}
+async function live(s){if(/USDT$/.test(s)){const j=await getJSON(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(s)}&interval=${tf}&limit=300`);return{c:j.map(k=>({o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]})),n:'Binance'}}const j=await getJSON(`/api/candles?symbol=${encodeURIComponent(YS[s]||s)}&tf=${tf}`);return{c:j.candles,n:'Yahoo Finance'}}
+function simTick(){if(src.k!='sample'||!C.length)return;const v=A.atr*.22,x=C[C.length-1];ticks++;if(ticks%10==0){C.push({o:x.c,h:x.c,l:x.c,c:x.c,v:400+rnd()*900});C.shift()}const y=C[C.length-1],tg=levelList().map(l=>(l.lo+l.hi)/2).sort((p,q)=>Math.abs(p-y.c)-Math.abs(q-y.c))[0];y.c+=(rnd()-.5)*2*v+(tg!=null?Math.sign(tg-y.c)*A.atr*.07:0);y.h=Math.max(y.h,y.c);y.l=Math.min(y.l,y.c);y.v+=rnd()*120;A=analyse(C);renderPanel();draw();checkAlerts(false)}
+async function open(s){const id=++req;clearInterval(timer);fired={};try{const r=await live(s);if(id!=req)return;if(r.c&&r.c.length>=60){load(r.c,{k:'live',n:r.n},!(src.k=='live'&&src.sym==s));timer=setInterval(()=>{if(sym==s)refresh(s,id)},/USDT$/.test(s)?15000:60000);return}}catch(e){}if(id!=req)return;load(gen(s,BASE[s]||100),{k:'sample'},true);timer=setInterval(simTick,2500)}
+async function refresh(s,id){try{const r=await live(s);if(id==req&&r.c&&r.c.length>=60)load(r.c,{k:'live',n:r.n},false)}catch(e){}}
+function renderTabs(){$('mkts').innerHTML=Object.keys(MK).map(k=>`<button data-m="${k}" class="${k==mkt?'on':''}">${esc(T['mk_'+k])}</button>`).join('');$('syms').innerHTML=MK[mkt].map(s=>`<button data-s="${esc(s)}" class="${s==sym?'on':''}">${esc(s)}</button>`).join('');$('tf').innerHTML=['15m','1h','1d'].map(x=>`<button data-tf="${x}" class="${x==tf?'on':''}">${x}</button>`).join('');document.querySelectorAll('#view button').forEach(b=>b.classList.toggle('on',b.dataset.v==view))}
+const pick=fn=>e=>{const b=e.target.closest('button');if(b)fn(b.dataset)};
+$('mkts').onclick=pick(d=>{if(!d.m)return;mkt=d.m;sym=MK[mkt][0];renderTabs();open(sym);tvLoad()});
+$('syms').onclick=pick(d=>{if(!d.s)return;sym=d.s;renderTabs();open(sym);tvLoad()});
+$('tf').onclick=pick(d=>{if(!d.tf)return;tf=d.tf;renderTabs();open(sym);tvLoad()});
+$('view').onclick=pick(d=>{if(!d.v)return;view=d.v;renderTabs();svg.style.display=view=='zone'?'':'none';$('tvBox').hidden=view!='tv';view=='tv'?tvLoad():draw()});
+$('findF').onsubmit=e=>{e.preventDefault();let v=$('find').value.trim().toUpperCase().replace(/[^A-Z0-9.^=&-]/g,'').slice(0,20);if(!v)return;$('find').value='';if(mkt=='crypto'&&!/USDT$/.test(v))v+='USDT';if(mkt=='india'&&!/[.^=]/.test(v)&&!YS[v])YS[v]=v+'.NS';if(mkt=='forex'&&/^[A-Z]{6}$/.test(v)&&!YS[v])YS[v]=v+'=X';if(!MK[mkt].includes(v))MK[mkt].push(v);sym=v;renderTabs();open(v);tvLoad()};
+$('csv').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const rows=(await file.text()).trim().split(/\r?\n/).map(r=>r.split(/[,;\t]/));const h=rows[0].map(x=>x.trim().toLowerCase().replace(/"/g,''));const ix=k=>h.findIndex(x=>x==k||x.startsWith(k));const io=ix('open'),ih=ix('high'),il=ix('low'),ic=ix('close'),iv=ix('vol');if([io,ih,il,ic].some(i=>i<0)){addMsg('ai',T.csv_bad);return}const d=rows.slice(1).map(r=>({o:+r[io],h:+r[ih],l:+r[il],c:+r[ic],v:iv>=0?+r[iv]||1:1})).filter(x=>isFinite(x.o)&&isFinite(x.c)&&x.h>0);if(d.length<60){addMsg('ai',T.csv_short);return}clearInterval(timer);req++;fired={};sym=file.name.replace(/\.csv$/i,'').slice(0,24);renderTabs();load(d.slice(-300),{k:'user'},true)};
+// TradingView (works on your own website; blocked inside Claude)
+let tvReady=null;
+function tvLoad(){if(view!='tv')return;const box=$('tvBox');if(inClaude){box.textContent=T.tv_blocked;return}const tvs=/USDT$/.test(sym)?'BINANCE:'+sym:TV[sym]||(mkt=='india'?'NSE:'+String(YS[sym]||sym).replace(/\.NS$/,''):sym);box.innerHTML='<div id="tvw" style="width:100%;height:100%"></div>';tvReady=tvReady||new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://s3.tradingview.com/tv.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});tvReady.then(()=>{new window.TradingView.widget({container_id:'tvw',autosize:true,symbol:tvs,interval:{'15m':'15','1h':'60','1d':'D'}[tf],theme:'dark',style:'1',locale:L=='hi'?'in':L,timezone:'Asia/Kolkata',allow_symbol_change:true,hide_side_toolbar:false,studies:['Volume@tv-basicstudies']})}).catch(()=>{box.textContent=T.tv_blocked;tvReady=null})}
+// AI: inside Claude uses the sample capability, on your own website uses /api/ask
+let sample=null;const inClaude=!!window.claude;
+async function ai(messages,images,onText){if(sample){const r=await sample(messages,{cache:false,images:images&&images.length?images:undefined,onText});return r.text}if(inClaude)throw{code:'no_ai'};const imgs=[];for(const b of images||[])imgs.push(await shrink(b));const r=await fetch('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages,images:imgs})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.text)throw{code:j.error=='no_key'?'no_key':r.status==429?'rate_limited':'err'};return j.text}
+function shrink(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ok(cv.toDataURL('image/jpeg',.85));URL.revokeObjectURL(im.src)};im.onerror=no;im.src=URL.createObjectURL(file)})}
+// speech
+let tts=null,speaking=false;const sb=$('speakBtn');
+function setSpk(on){speaking=on;sb.textContent=on?T.stop:T.speak;sb.classList.toggle('stop',on)}
+async function say(text){if(tts){setSpk(true);try{await tts.speak(text.slice(0,2000),{language:L})}catch(e){}setSpk(false);return}if(!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=LG()[3];const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-').startsWith(L));if(v)u.voice=v;u.onend=u.onerror=()=>setSpk(false);setSpk(true);speechSynthesis.speak(u)}catch(e){setSpk(false)}}
+function hush(){try{tts?tts.stop():speechSynthesis.cancel()}catch(e){}setSpk(false)}
+sb.onclick=()=>speaking?hush():say(summaryText());
+// chat
+const chat=$('chat');
+function addMsg(who,text){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function ctx(){const a=A,z=v=>v?`${f(v.lo)}-${f(v.hi)}`:'none';return `Market: ${mkt}; symbol: ${sym}; timeframe: ${tf}; data source: ${src.k=='live'?'live '+src.n:src.k=='user'?'user CSV':'SAMPLE DATA (not real prices)'}; price ${f(a.last)}; change over 24 candles ${a.chg.toFixed(2)}%; trend ${a.bias}; EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}; RSI ${Math.round(a.rsi)}; ATR ${f(a.atr)}; buy zone ${z(a.buy)}; sell zone ${z(a.sell)}; liquidity above ${a.liqUp?f(a.liqUp.p):'-'}; liquidity below ${a.liqDn?f(a.liqDn.p):'-'}; volume POC ${f(a.poc)}; signal score ${a.score} (buyers ${a.bull}%); up scenario: trigger ${a.up.trig[0]} ${a.up.trig[1]}, target ${f(a.up.tgt)}, invalid below ${f(a.up.inv)}; down scenario: trigger ${a.dn.trig[0]} ${a.dn.trig[1]}, target ${f(a.dn.tgt)}, invalid above ${f(a.dn.inv)}; reasons: ${a.R.map(r=>(r.d>0?'+':r.d<0?'-':'0')+fill(EN[r.k],r.o)).join(' | ')}; last 20 closes: ${C.slice(-20).map(x=>f(x.c)).join(' ')}`}
+const SYS=()=>`You are an experienced trading research assistant (Smart Money Concepts, liquidity, support/resistance, volume profile, price action) for stocks, forex, gold and crypto. Always answer in ${LG()[2]}, in simple spoken style as if explaining aloud, 120-200 words, no markdown, no tables. Use the chart analysis below: give clear price levels, say where the market can go up or down, and always give the reasons why. Never promise profit; mention stop-loss and risk; end with one short line that this is not investment advice. If the data source is SAMPLE DATA, remind the user these are not real prices.`;
+let busy=false;
+async function ask(q,imgs){if(busy||!q.trim())return;busy=true;addMsg('me',q);const d=addMsg('ai',T.thinking);const msgs=[...hist.slice(-6),{role:'user',content:SYS()+'\n\nChart analysis: '+ctx()+(imgs?'\n\nThe user also attached a screenshot of their own chart. Read its symbol, timeframe, zones, liquidity, trendlines and trend from the image, prefer it over the numbers above, and explain the reasons.':'')+'\n\nQuestion: '+q}];
+try{const text=await ai(msgs,imgs,({text})=>{d.textContent=text;chat.scrollTop=chat.scrollHeight});d.textContent=text;hist.push({role:'user',content:q},{role:'assistant',content:text});const b=document.createElement('button');b.textContent='🔊';b.onclick=()=>say(text);d.appendChild(b);if($('autoSpeak').checked)say(text)}catch(e){d.textContent=e&&e.code=='rate_limited'?T.rate:e&&e.code=='no_key'?T.no_key:e&&(e.code=='no_ai'||e.code=='not_granted')?T.no_ai:T.err}busy=false}
+$('askF').onsubmit=e=>{e.preventDefault();const q=$('q').value;$('q').value='';ask(q)};
+$('qchips').onclick=pick(d=>{if(d.k)ask(sym+': '+T[d.k])});
+$('img').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)ask(T.img_q,[file])};
+// language
+function applyT(){document.documentElement.lang=L;document.documentElement.dir=['ur','ar'].includes(L)?'rtl':'ltr';document.querySelectorAll('[data-t]').forEach(el=>el.textContent=T[el.dataset.t]);document.querySelectorAll('[data-tp]').forEach(el=>el.placeholder=T[el.dataset.tp]);$('qchips').innerHTML=['c1','c2','c3','c4'].map(k=>`<button data-k="${k}">${esc(T[k])}</button>`).join('');setSpk(speaking);renderTabs();if(A){renderPanel();draw()}if(view=='tv')tvLoad()}
+async function setLang(code){L=code;store.set('tz_lang',code);hush();if(code=='hi'||code=='en'){T=code=='hi'?HI:EN;applyT();return}const cached=store.get('tz_t2_'+code);if(cached){try{T={...EN,...JSON.parse(cached)};applyT();return}catch(e){}}T=EN;applyT();toast(T.translating);try{const out=await ai([{role:'user',content:`Translate the values of this JSON object into ${LG()[2]} for a trading app. Keep every key. Keep {placeholders} such as {sym} {p} {a} {l} {n} {d} {r} {tf} {src} exactly. Keep emoji, arrows and terms like EMA, RSI, POC, CSV, TradingView, Binance, Yahoo Finance unchanged. Reply with only the JSON object.\n\n${JSON.stringify(EN)}`}],null);const j=JSON.parse(out.slice(out.indexOf('{'),out.lastIndexOf('}')+1));if(L!=code)return;T={...EN,...j};store.set('tz_t2_'+code,JSON.stringify(j));applyT();$('toast').hidden=true}catch(e){}}
+$('lang').innerHTML=LANGS.map(l=>`<option value="${l[0]}">${esc(l[1])}</option>`).join('');$('lang').onchange=e=>setLang(e.target.value);
+const saved=store.get('tz_lang');L=LANGS.some(l=>l[0]==saved)?saved:'hi';$('lang').value=L;T=L=='en'?EN:HI;setAlerts(alertsOn);
+applyT();load(gen(sym,BASE[sym]),{k:'sample'},true);open(sym);
+// capabilities (only inside Claude)
+(async()=>{try{sample=await window.claude?.use('sample')}catch(e){}if(!['hi','en'].includes(L))setLang(L)})();
+(async()=>{try{tts=await window.claude?.use('tts');tts?.onState?.(({state})=>setSpk(state!='idle'))}catch(e){}})();
+(async()=>{let dict=null;try{dict=await window.claude?.use('dictation')}catch(e){}const m=$('mic');let live=false;const done=()=>{m.classList.remove('live');live=false;if($('q').value.trim())$('askF').requestSubmit()};
+if(dict){m.hidden=false;dict.onFinal(({text})=>{$('q').value=($('q').value+' '+text).trim()});dict.onState(({state})=>{if(state=='listening'){live=true;m.classList.add('live')}else if(live)done()});m.onclick=()=>{if(live){dict.stop().catch(()=>{});return}dict.start().catch(()=>{})};return}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||inClaude)return;m.hidden=false;let rec=null;m.onclick=()=>{if(live){rec&&rec.stop();return}rec=new SR();rec.lang=LG()[3];rec.interimResults=false;rec.onresult=e=>{$('q').value=($('q').value+' '+[...e.results].map(r=>r[0].transcript).join(' ')).trim()};rec.onend=done;rec.onerror=()=>{};live=true;m.classList.add('live');try{rec.start()}catch(e){live=false;m.classList.remove('live')}}})();
+}
+</script>
+</body></html>
