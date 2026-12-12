@@ -96,3 +96,15 @@ api/tts.js और api/news.js नई हैं; index.html और api/candles.js
   अगर भारत से OANDA का अकाउंट न बने, तो बताइए — दूसरी सर्विस जोड़ देंगे।
 - इंडियन मार्केट (Nifty, Bank Nifty, शेयर) का बिल्कुल रियल-टाइम भाव सिर्फ़ ब्रोकर की API (जैसे Upstox या Zerodha) से मिलता है;
   अभी ये Yahoo से लगभग 15 मिनट पीछे आता है। ब्रोकर API अगले कदम में जोड़ सकते हैं।
+
+## WhatsApp पर अपने आप सिग्नल (Meta का आधिकारिक WhatsApp Cloud API)
+वेबसाइट पर नंबर डालकर "सिग्नल WhatsApp पर भेजो" चालू करने के बाद, फ़ॉरेक्स और क्रिप्टो के नए सिग्नल और टारगेट/स्टॉप लगने की ख़बर
+उस नंबर पर जाती है — जब तक वेबसाइट खुली है। सेटअप (एक बार):
+1. developers.facebook.com → "Create App" → प्रकार "Business" → उसमें "WhatsApp" जोड़ें।
+2. WhatsApp → "API Setup" में "Phone number ID" कॉपी करें, और एक access token बनाएँ (हमेशा चलने वाले के लिए Business Settings → System Users से token)।
+3. WhatsApp Manager → "Message templates" → नया template, नाम: trade_signal, Category: Utility, भाषा English, Body:
+   TradingT signal: {{1}} {{2}}. Entry {{3}}, Stop-loss {{4}}, Target {{5}} ({{6}} chart). Research only, not investment advice.
+   Meta से मंज़ूरी आने तक रुकें।
+4. Vercel → Environment Variables: WA_TOKEN = token, WA_PHONE_ID = Phone number ID, WA_TEMPLATE = trade_signal → Redeploy।
+ध्यान रहे: Meta हर मैसेज के पैसे लेता है, और सिर्फ़ उन्हीं लोगों को भेजें जिन्होंने ख़ुद अपना नंबर डाला है।
+सेटअप न होने तक हर सिग्नल के नीचे "WhatsApp पर भेजें" बटन है, जो WhatsApp में मैसेज तैयार करके खोल देता है।
