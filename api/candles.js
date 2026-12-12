@@ -60,11 +60,32 @@ async function yahoo(symbol, tf) {
   return null;
 }
 
+// OANDA (free demo account token) gives near real-time gold, silver and forex.
+const OAN = { XAUUSD: 'XAU_USD', XAGUSD: 'XAG_USD', EURUSD: 'EUR_USD', GBPUSD: 'GBP_USD', USDJPY: 'USD_JPY', AUDUSD: 'AUD_USD', USDCAD: 'USD_CAD', USDCHF: 'USD_CHF', NZDUSD: 'NZD_USD', EURJPY: 'EUR_JPY', GBPJPY: 'GBP_JPY' };
+const OTF = { '1m': ['M1', 0], '2m': ['M2', 0], '3m': ['M1', 180], '5m': ['M5', 0], '15m': ['M15', 0], '30m': ['M30', 0], '1h': ['H1', 0], '2h': ['H2', 0], '4h': ['H4', 0], '1d': ['D', 0], '1w': ['W', 0] };
+async function oanda(raw, tf) {
+  const tok = process.env.OANDA_TOKEN, ins = OAN[raw];
+  if (!tok || !ins) return null;
+  const host = process.env.OANDA_LIVE === '1' ? 'https://api-fxtrade.oanda.com' : 'https://api-fxpractice.oanda.com';
+  const [g, sec] = OTF[tf] || OTF['1h'];
+  try {
+    const r = await fetch(`${host}/v3/instruments/${ins}/candles?granularity=${g}&count=${sec ? 900 : 300}&price=M`, { headers: { Authorization: `Bearer ${tok}` } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const c = (j.candles || []).map(k => ({ t: Date.parse(k.time) / 1000, o: +k.mid.o, h: +k.mid.h, l: +k.mid.l, c: +k.mid.c, v: k.volume || 0 }));
+    const out = merge(c, sec).slice(-300);
+    return out.length > 30 ? { source: 'OANDA', candles: out } : null;
+  } catch (e) { return null; }
+}
+
 export default async function handler(req, res) {
   const symbol = String(req.query.symbol || '').toUpperCase().slice(0, 30);
   const tf = YTF[req.query.tf] ? String(req.query.tf) : '1h';
   if (!/^[\^A-Z0-9.=&-]+$/.test(symbol)) return res.status(400).json({ error: 'bad_symbol' });
   let out = null;
+  const raw = String(req.query.raw || '').toUpperCase();
+  if (OAN[raw]) out = await oanda(raw, tf);
+  if (out) { res.setHeader('Cache-Control', 's-maxage=1, stale-while-revalidate=5'); return res.status(200).json({ symbol: raw, ...out }); }
   if (/USDT$/.test(symbol)) {
     out = await binance(symbol, tf);
     if (!out) out = await yahoo(symbol.replace(/USDT$/, '-USD'), tf);

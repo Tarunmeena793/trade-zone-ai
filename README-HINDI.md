@@ -78,3 +78,21 @@ api/tts.js और api/news.js नई हैं; index.html और api/candles.js
 ## कितने लोग आ रहे हैं (Vercel Analytics)
 वेबसाइट में इसकी लाइन पहले से डाल दी गई है। Vercel → आपका प्रोजेक्ट → बाईं तरफ़ "Analytics" → "Enable" दबाएँ।
 फिर वहीं दिखेगा कि कितने लोग आए, किस देश से, और किस डिवाइस से।
+
+## नाम, लोगो और Google में दिखना
+- वेबसाइट का नाम अब TradingT है; लोगो (favicon.svg, logo-512.png) और शेयर करने वाली तस्वीर (og-image.png) साथ में हैं।
+- Google में नाम और लोगो दिखने के लिए: search.google.com/search-console खोलें → "Add property" → "Domain" में thetradingt.com डालें →
+  वो जो TXT रिकॉर्ड दे, उसे GoDaddy DNS में "Add New Record" → Type: TXT, Name: @ के साथ डालें → Verify।
+  फिर बाईं तरफ़ "Sitemaps" में sitemap.xml लिखकर Submit करें।
+- Google को नया नाम और लोगो दिखाने में कुछ दिन से कुछ हफ़्ते लग सकते हैं।
+
+## गोल्ड और फ़ॉरेक्स हर सेकंड लाइव (OANDA, मुफ़्त डेमो अकाउंट)
+- क्रिप्टो (BTC, ETH…) और PAXGUSDT (गोल्ड टोकन) पहले से हर सौदे पर लाइव हैं — Binance से।
+- XAUUSD, XAGUSD, EURUSD जैसे असली भाव हर सेकंड पाने के लिए:
+  1. oanda.com पर मुफ़्त "Demo / Practice" अकाउंट बनाएँ।
+  2. लॉग-इन करके "My Account" → "Manage API Access" → "Generate" से token बनाएँ।
+  3. Vercel → Settings → Environment Variables → OANDA_TOKEN = वो token → Save → Redeploy।
+  4. भाव के नीचे "हर सेकंड लाइव · OANDA" दिखने लगेगा।
+  अगर भारत से OANDA का अकाउंट न बने, तो बताइए — दूसरी सर्विस जोड़ देंगे।
+- इंडियन मार्केट (Nifty, Bank Nifty, शेयर) का बिल्कुल रियल-टाइम भाव सिर्फ़ ब्रोकर की API (जैसे Upstox या Zerodha) से मिलता है;
+  अभी ये Yahoo से लगभग 15 मिनट पीछे आता है। ब्रोकर API अगले कदम में जोड़ सकते हैं।
