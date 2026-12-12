@@ -38,3 +38,23 @@ Claude को बताइए क्या बदलना है, वो नई
 - इंडियन मार्केट का डेटा लगभग 15 मिनट पीछे हो सकता है। बिल्कुल रियल-टाइम के लिए Zerodha/Upstox जैसी ब्रोकर API लगानी होगी।
 - Yahoo Finance का ये तरीका आधिकारिक API नहीं है, कभी-कभी बंद हो सकता है; तब चार्ट पर "नमूना डेटा" दिखेगा।
 - ये टूल रिसर्च के लिए है, निवेश सलाह नहीं।
+
+## साइन-अप / लॉग-इन चालू करना (Supabase, मुफ़्त)
+जब तक ये सेट नहीं होता, वेबसाइट बिना लॉग-इन के खुलती है।
+1. supabase.com पर "Start your project" → GitHub से लॉग-इन → "New project" (नाम: tradezone, कोई भी पासवर्ड, Region: Mumbai)।
+2. प्रोजेक्ट बनने के बाद: Project Settings → API (या "Data API")। वहाँ से दो चीज़ें कॉपी करें:
+   - Project URL (जैसे https://abcd.supabase.co)
+   - anon public key (लंबा कोड)। service_role key कभी न डालें।
+3. Vercel → आपका प्रोजेक्ट → Settings → Environment Variables में दो नई लाइनें जोड़ें:
+   - SUPABASE_URL = Project URL
+   - SUPABASE_ANON_KEY = anon public key
+   फिर Deployments → "…" → Redeploy।
+4. Supabase में: Authentication → URL Configuration → Site URL में https://thetradingt.com डालें
+   (ताकि "पासवर्ड भूल गए" वाला लिंक आपकी वेबसाइट पर खुले)।
+5. फ़ोन नंबर से साइन-अप/पासवर्ड रीसेट के लिए SMS चाहिए: Authentication → Providers → Phone चालू करें
+   और Twilio जैसा SMS प्रोवाइडर जोड़ें (इसमें SMS के पैसे लगते हैं)। ईमेल वाला तरीका बिना इसके चलता है।
+
+## इस अपडेट में बदली फ़ाइलें
+index.html, api/candles.js, api/ask.js और नई api/config.js। GitHub पर सबसे आसान तरीका:
+repository खोलें → "Add file" → "Upload files" → फ़ोल्डर की सारी फ़ाइलें फिर से खींचकर डालें → "Commit changes"।
+पुरानी फ़ाइलें अपने आप बदल जाएँगी।
