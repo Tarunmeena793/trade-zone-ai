@@ -43,6 +43,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .card{background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
 .symrow{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.stage,.stage *{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;outline:none}.stage svg:focus,.stage svg:focus-visible{outline:none}
 .navbar{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:20;display:flex;gap:2px;padding:3px;border-radius:8px;background:color-mix(in srgb,var(--pan2) 92%,transparent);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:.0;transition:opacity .2s}.stage:hover .navbar,.navbar:focus-within{opacity:1}@media(hover:none){.navbar{opacity:.9}}.navbar button{width:30px;height:28px;min-height:28px;padding:0;border:0;background:none;border-radius:5px;display:grid;place-items:center;color:var(--ink)}.navbar button:hover{background:var(--line)}.navbar svg{width:16px;height:16px}#goLive.spin svg{animation:tzspin .8s linear}
 .ttfq{display:flex;align-items:center;gap:6px;margin-right:6px}.ttfq select{min-height:32px;padding:4px 8px}
 .stage svg rect{shape-rendering:crispEdges}.stage svg rect[rx]{shape-rendering:auto}.stage svg text{text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased}
