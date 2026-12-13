@@ -43,6 +43,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .card{background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
 .symrow{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.tfrow{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:space-between;align-items:center}@media(min-width:900px){.tfrow{flex-wrap:nowrap}.tfrow>.seg,.tfrow>.ctl{flex:none;flex-wrap:nowrap}.tfrow .ttfq{white-space:nowrap}}.tfrow>.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .stage,.stage *{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;outline:none}.stage svg:focus,.stage svg:focus-visible{outline:none}
 .navbar{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:20;display:flex;gap:2px;padding:3px;border-radius:8px;background:color-mix(in srgb,var(--pan2) 92%,transparent);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:.0;transition:opacity .2s}.stage:hover .navbar,.navbar:focus-within{opacity:1}@media(hover:none){.navbar{opacity:.9}}.navbar button{width:30px;height:28px;min-height:28px;padding:0;border:0;background:none;border-radius:5px;display:grid;place-items:center;color:var(--ink)}.navbar button:hover{background:var(--line)}.navbar svg{width:16px;height:16px}#goLive.spin svg{animation:tzspin .8s linear}
 .ttfq{display:flex;align-items:center;gap:6px;margin-right:6px}.ttfq select{min-height:32px;padding:4px 8px}
@@ -250,10 +251,10 @@ h3.sh{font-size:15px;margin:0 0 4px}
 <main class="band"><div class="wrap deck">
   <section class="card">
     <div class="symrow"><div class="ssearch"><input class="f" id="sq" type="search" data-tp="s_ph" autocomplete="off" aria-label="Search symbol"><ul id="sres" hidden></ul></div><div class="chips" id="syms"></div>
-      <div class="ctl"><div class="seg" id="tf"></div></div></div>
+      <div class="ctl tfrow"><div class="seg" id="tf"></div><div class="ctl"><label class="ttfq"><span class="note" data-t="ttf_l"></span><select id="ttf" aria-label="Trading timeframe"></select></label><div class="seg" id="view"><button data-v="zone" class="on" data-t="v_zone"></button><button data-v="tv">TradingView</button></div></div></div></div>
     <div class="quote">
       <div><span class="qs" id="symName"></span><div><span class="qp num" id="px"></span><span class="qc num" id="chg"></span></div><div class="src" id="src"></div></div>
-      <div class="ctl"><label class="ttfq"><span class="note" data-t="ttf_l"></span><select id="ttf" aria-label="Trading timeframe"></select></label><div class="seg" id="view"><button data-v="zone" class="on" data-t="v_zone"></button><button data-v="tv">TradingView</button></div><button id="speakBtn" style="background:var(--acc);color:var(--acc2);border:0;font-weight:700"></button></div>
+      <button id="speakBtn" style="background:var(--acc);color:var(--acc2);border:0;font-weight:700"></button>
     </div>
     <div class="chartbox"><div class="tools" id="tools" role="toolbar" aria-label="Drawing tools"></div>
     <div class="stage" id="stage"><svg id="svg"></svg><svg id="ov"></svg><div class="ohlc num" id="ohlc"></div><div id="tvBox" hidden></div><div class="toast" id="toast" role="status" aria-live="polite" hidden></div><div class="navbar" id="navbar"><button type="button" data-nv="out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h12"/></svg></button><button type="button" data-nv="in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h12M11 5v12"/></svg></button><button type="button" data-nv="l" title="Scroll left" aria-label="Scroll left"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l-6 6 6 6"/></svg></button><button type="button" data-nv="r" title="Scroll right" aria-label="Scroll right"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l6 6-6 6"/></svg></button><button type="button" id="goLive" title="Refresh &amp; go to latest candle" aria-label="Refresh chart and go to latest candle"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11a7 7 0 1 1-2.05-4.95"/><path d="M18 3.5v4h-4"/></svg></button></div></div></div>
@@ -273,15 +274,6 @@ h3.sh{font-size:15px;margin:0 0 4px}
   </section>
 
   <div class="side"><div class="sidein">
-  <div class="card outl">
-    <h2 data-t="outlook_h"></h2>
-    <p class="note" id="htfLine" style="margin:-4px 0 10px"></p>
-    <div class="lean"><span class="up" id="bullP"></span><span class="dn" id="bearP"></span></div>
-    <div class="meter"><i id="meter"></i></div>
-    <div class="verdict" id="verdict"></div>
-    <div class="sc" id="sc"></div>
-    <ul class="why" id="why"></ul>
-  </div>
   <aside class="card asst">
     <h2 data-t="asst_h"></h2>
     <div class="orbwrap"><button class="orb" id="orb" aria-label="Talk"></button></div>
@@ -293,13 +285,22 @@ h3.sh{font-size:15px;margin:0 0 4px}
     <div class="chips" id="qchips"></div>
     <form class="ask" id="askF" style="margin-top:8px"><input class="f" id="q" data-tp="placeholder" autocomplete="off"><button type="submit" data-t="ask_btn"></button></form>
   </aside>
+  <div class="card outl">
+    <h2 data-t="outlook_h"></h2>
+    <p class="note" id="htfLine" style="margin:-4px 0 10px"></p>
+    <div class="lean"><span class="up" id="bullP"></span><span class="dn" id="bearP"></span></div>
+    <div class="meter"><i id="meter"></i></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="sc" id="sc"></div>
+    <ul class="why" id="why"></ul>
+  </div>
   </div></div>
 </div></main>
 
 <section class="band"><div class="wrap"><div class="card">
   <div class="sighead"><h2 data-t="sig_h"></h2><div class="ctl"><button class="sw g" id="sigSw" role="switch" aria-checked="false"><span class="k"></span><span data-t="sig_sw"></span></button><button id="sigNow" data-t="sig_now"></button></div></div>
   <p class="note" style="margin-top:6px" data-t="sig_p"></p>
-  <form class="wa" id="waF"><label for="waNum" data-t="wa_l"></label><input class="f" id="waNum" type="tel" inputmode="tel" autocomplete="tel" data-tp="wa_p"><button class="sw g" type="button" id="waSw" role="switch" aria-checked="false"><span class="k"></span><span data-t="wa_sw"></span></button><span class="note" id="waMsg"></span></form>
+  <form class="wa" id="waF" hidden><label for="waNum" data-t="wa_l"></label><input class="f" id="waNum" type="tel" inputmode="tel" autocomplete="tel" data-tp="wa_p"><button class="sw g" type="button" id="waSw" role="switch" aria-checked="false"><span class="k"></span><span data-t="wa_sw"></span></button><span class="note" id="waMsg"></span></form>
   <p class="note" data-t="ttf_note" style="margin:-4px 0 10px"></p>
   <div class="siggrid"><div class="sigcur" id="sigCur"></div><div><h3 class="sh" data-t="sig_hist"></h3><p class="note" id="winrate"></p><ul class="log" id="sigLog"></ul></div></div>
 </div></div></section>
@@ -720,6 +721,7 @@ $('aRe').onclick=()=>otpResend('a');$('rRe').onclick=()=>otpResend('r');
 let aBusy=0;const guard=f=>async e=>{e.preventDefault();if(aBusy)return;aBusy=1;const b=e.target.querySelector('[type=submit]');if(b)b.disabled=true;try{await f(e)}finally{aBusy=0;if(b)b.disabled=false}};
 $('aForm').onsubmit=guard($('aForm').onsubmit);$('aReset').onsubmit=guard($('aReset').onsubmit);$('aRecover').onsubmit=guard($('aRecover').onsubmit);
 $('goLive').onclick=e=>{e.stopPropagation();const b=$('goLive');b.classList.add('spin');setTimeout(()=>b.classList.remove('spin'),900);sigD=null;htfFor='';keepVw={n:vw.n,end:0};open(sym);tvLoad();toast(T.t_refd,2000)};['pointerdown','pointerup','dblclick','wheel'].forEach(ev=>$('navbar').addEventListener(ev,e=>e.stopPropagation()));$('navbar').addEventListener('click',e=>{const b=e.target.closest('[data-nv]');if(!b||!G)return;const k=b.dataset.nv;if(k=='in')zoomAt(G.pw*.8,1/1.25);if(k=='out')zoomAt(G.pw*.8,1.25);if(k=='l')vw.end+=Math.max(3,vw.n*.2);if(k=='r')vw.end-=Math.max(3,vw.n*.2);draw()});
+$('stage').addEventListener('contextmenu',e=>e.preventDefault());
 $('logout').onclick=async()=>{try{await sb_.auth.signOut()}catch(e){}};
 function setUser(u){$('who').textContent=u?(u.email||u.phone||''):'';$('logout').hidden=!u}
 async function initAuth(){if(inClaude)return;const isRec=/type=recovery/.test(location.hash+location.search);let cfg=null;try{cfg=await getJSON('/api/config')}catch(e){}if(!cfg||!cfg.url||!cfg.key)return;showAuth(true);authView('main');try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});sb_=window.supabase.createClient(cfg.url,cfg.key)}catch(e){aMsg(fill(T.e_generic,{m:'login service did not load'}));return}
