@@ -27,20 +27,24 @@ body.locked .app{display:none}
 .brand b{color:var(--acc);font-weight:700}
 :root[data-tz=light] .brand b{color:#2962ff}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,select{font:inherit;font-size:14px;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;min-height:38px;cursor:pointer}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:linear-gradient(180deg,color-mix(in srgb,var(--pan2) 85%,#fff 15%),var(--pan2) 55%,color-mix(in srgb,var(--pan2) 90%,#000 10%));border:1px solid var(--line);border-radius:10px;padding:7px 12px;min-height:38px;cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 1px 2px rgba(0,0,0,.3),0 3px 8px -3px rgba(0,0,0,.35);transition:transform .08s,box-shadow .12s}
+button:active{transform:translateY(1px);box-shadow:0 1px 3px rgba(0,0,0,.35) inset}
+.tools button,.seg button,.chips button:not(.on),.link{box-shadow:none}
 button:hover,select:hover{border-color:#43514d}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:3px;box-shadow:0 2px 4px rgba(0,0,0,.35) inset}
 .seg button{border:0;background:none;min-height:32px;padding:5px 11px;border-radius:9px}
-.seg button.on{background:var(--ink);color:var(--bg)}
+.seg button.on{background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--ink) 88%,#000 12%));color:var(--bg);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 2px 6px rgba(0,0,0,.45)}
+:root[data-tz=light] .seg button.on{background:linear-gradient(180deg,#2c3242,#131722)}
 .sw{display:flex;align-items:center;gap:8px;font-weight:600}
 .sw .k{width:38px;height:22px;border-radius:11px;background:#34403d;position:relative}
 .sw .k::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}
 .sw[aria-checked=true]{border-color:var(--liq);color:var(--liq)}
 .sw[aria-checked=true] .k{background:var(--liq)}
 .sw[aria-checked=true] .k::after{left:19px}
-.deck{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:8px}
-.card{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:14px}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:8px;align-items:start}.side{display:flex;flex-direction:column;gap:8px;min-width:0}.outl .sc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.outl .why li{font-size:13.5px}
+.card{background:linear-gradient(180deg,color-mix(in srgb,var(--pan) 88%,#fff 12%) 0%,var(--pan) 22%,color-mix(in srgb,var(--pan) 92%,#000 8%) 100%);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -1px 0 rgba(0,0,0,.35) inset,0 2px 4px rgba(0,0,0,.25),0 10px 28px -6px rgba(0,0,0,.45),0 24px 60px -24px rgba(0,0,0,.5)}
+:root[data-tz=light] .card{box-shadow:0 1px 0 #fff inset,0 1px 2px rgba(20,30,60,.06),0 8px 24px -8px rgba(20,30,60,.16),0 24px 48px -24px rgba(20,30,60,.18)}
 .symrow{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .tools button.spin svg{animation:tzspin .8s linear}@keyframes tzspin{to{transform:rotate(360deg)}}
@@ -63,18 +67,18 @@ input.f{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border
 @keyframes blink{50%{opacity:.25}}
 .qp.fu{color:var(--buy)}.qp.fd{color:var(--sell)}
 .qp{transition:color .5s}
-.chartbox{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px}
+.chartbox{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;height:var(--ch,clamp(560px,calc(100vh - 150px),1200px))}.chartbox>.stage{height:100%!important}.tools{min-height:0;max-height:100%}
 .tools{display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--cbg);border:1px solid var(--line);border-radius:10px;padding:4px 0;overflow-y:auto;scrollbar-width:none}
-.tools button{width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;border:0;background:none;border-radius:6px;color:var(--mute);flex:none}
+.tools button{width:34px;height:31px;min-height:31px;padding:0;display:grid;place-items:center;border:0;background:none;border-radius:6px;color:var(--mute);flex:none}
 .tools button:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .tools button.on{background:rgba(41,98,255,.16);color:#2962ff}
-.tools button svg{width:22px;height:22px}
-.tools hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:26px}
+.tools button svg{width:20px;height:20px}
+.tools hr{border:0;border-top:1px solid var(--line);margin:3px 0;width:24px;flex:none}
 .stage{position:relative;height:clamp(420px,calc(100vh - 290px),960px);border-radius:10px;overflow:hidden;background:var(--cbg);border:1px solid var(--line);user-select:none}
 .stage>svg,#tvBox{position:absolute;inset:0;width:100%;height:100%}
 #ov{touch-action:none;cursor:crosshair}
 .card.fs{position:fixed;inset:0;z-index:60;border-radius:0;display:flex;flex-direction:column;overflow:auto;padding:10px max(12px,env(safe-area-inset-left,0px)) 10px max(12px,env(safe-area-inset-right,0px))}
-.card.fs .chartbox{flex:1;min-height:300px}
+.card.fs .chartbox{flex:1;min-height:300px;height:auto}
 .card.fs .stage{height:100%}
 .card.fs .hint{display:none}
 #tf{max-width:100%}
@@ -108,7 +112,7 @@ svg text{font:12px Inter,"Noto Sans Devanagari",sans-serif;paint-order:stroke;st
 .ask{display:flex;gap:6px}
 .ask input{flex:1;width:auto}
 .opt{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mute);margin-top:8px}
-.grid3{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr);gap:16px}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 h2{font:600 19px/1.25 Sora,Inter,"Noto Sans Devanagari",sans-serif;margin:0 0 10px;letter-spacing:-.01em}
 .lean{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-bottom:6px}
 .meter{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--sell)}
@@ -179,8 +183,8 @@ h3.sh{font-size:15px;margin:0 0 4px}
 .otpbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-2px 0 10px;font-size:13px;color:var(--mut,#888)}.otpbar .link{margin:0}.otpbar .link:disabled{color:inherit;text-decoration:none;opacity:.7;cursor:default}.otpbar .exp{color:var(--sell)}
 .pwm{font-size:12.5px;margin:-4px 0 10px;line-height:1.6}.pwm .r{display:inline-block;margin-right:8px;white-space:nowrap}.pwm .y{color:var(--buy)}.pwm .n{color:var(--sell)}.pwm .h{display:block;font-weight:600}
 .amsg.err{color:var(--sell)}.amsg.ok{color:var(--buy)}
-@media(max-width:1180px){.deck{grid-template-columns:minmax(0,1fr)}.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3>.card:last-child{grid-column:1/-1}}
-@media(max-width:700px){.grid3{grid-template-columns:minmax(0,1fr)}.sc{grid-template-columns:minmax(0,1fr)}.stage{height:420px}input.f{width:7em}.orb{width:120px;height:120px}}
+@media(max-width:1180px){.deck{grid-template-columns:minmax(0,1fr)}.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:700px){.grid3{grid-template-columns:minmax(0,1fr)}.sc{grid-template-columns:minmax(0,1fr)}:root{--ch:500px}input.f{width:7em}.orb{width:120px;height:120px}}
 @media(prefers-reduced-motion:reduce){.orb,.orb::before,.orb::after{animation:none!important}}
 </style>
 <meta name="description" content="TradingT — free AI trading chart for Bitcoin, crypto, gold, forex, Nifty, Bank Nifty and US stocks. Live buy and sell zones, liquidity levels, AI trade signals with reasons, today's market news and voice alerts in Hindi and English.">
@@ -268,6 +272,16 @@ h3.sh{font-size:15px;margin:0 0 4px}
     <p class="hint" data-t="hint"></p>
   </section>
 
+  <div class="side">
+  <div class="card outl">
+    <h2 data-t="outlook_h"></h2>
+    <p class="note" id="htfLine" style="margin:-4px 0 10px"></p>
+    <div class="lean"><span class="up" id="bullP"></span><span class="dn" id="bearP"></span></div>
+    <div class="meter"><i id="meter"></i></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="sc" id="sc"></div>
+    <ul class="why" id="why"></ul>
+  </div>
   <aside class="card asst">
     <h2 data-t="asst_h"></h2>
     <div class="orbwrap"><button class="orb" id="orb" aria-label="Talk"></button></div>
@@ -279,6 +293,7 @@ h3.sh{font-size:15px;margin:0 0 4px}
     <div class="chips" id="qchips"></div>
     <form class="ask" id="askF" style="margin-top:8px"><input class="f" id="q" data-tp="placeholder" autocomplete="off"><button type="submit" data-t="ask_btn"></button></form>
   </aside>
+  </div>
 </div></main>
 
 <section class="band"><div class="wrap"><div class="card">
@@ -296,15 +311,6 @@ h3.sh{font-size:15px;margin:0 0 4px}
 </div></div></section>
 
 <section class="band"><div class="wrap grid3">
-  <div class="card">
-    <h2 data-t="outlook_h"></h2>
-    <p class="note" id="htfLine" style="margin:-4px 0 10px"></p>
-    <div class="lean"><span class="up" id="bullP"></span><span class="dn" id="bearP"></span></div>
-    <div class="meter"><i id="meter"></i></div>
-    <div class="verdict" id="verdict"></div>
-    <div class="sc" id="sc"></div>
-    <ul class="why" id="why"></ul>
-  </div>
   <div class="card">
     <h2 data-t="levels_h"></h2>
     <div class="lv" id="lv"></div>
@@ -426,7 +432,7 @@ const sched=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 function tlabel(t){const d=new Date(t*1000);return tf=='1d'||tf=='1w'?d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}):/h$/.test(tf)?d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false})}
 const CPS={dark:{bg:'#131722',grid:'#1e2230',txt:'#b2b5be',up:'#26a69a',dn:'#ef5350',axis:'#131722',sep:'#2a2e39',cross:'#9598a1',wm:'rgba(178,181,190,.06)',lbl:'#363a45',draw:'#2962ff',vol:.38},light:{bg:'#ffffff',grid:'#f0f3fa',txt:'#131722',up:'#089981',dn:'#f23645',axis:'#ffffff',sep:'#e0e3eb',cross:'#9598a1',wm:'rgba(19,23,34,.05)',lbl:'#131722',draw:'#2962ff',vol:.32}};
 let THEME=store.get('tz_theme')=='light'?'light':'dark',CP=CPS[THEME];
-function niceTicks(lo,hi,c){const r=(hi-lo)/c,m=Math.pow(10,Math.floor(Math.log10(r))),s=[1,2,2.5,5,10].map(k=>k*m).find(k=>k>=r)||10*m,o=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)o.push(v);return o}
+function niceTicks(lo,hi,c){const r=(hi-lo)/c,m=Math.pow(10,Math.floor(Math.log10(r))),s=[1,2,5,10].map(k=>k*m).find(k=>k>=r)||10*m,o=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)o.push(v);return o}
 function draw(){if(!A||view!='zone'||!C.length)return;const W=stage.clientWidth,H=stage.clientHeight,a=A,n=C.length,R=W<560?72:86,Tp=8,Bm=26,pw=W-R;let ph=H-Tp-Bm;
 if(!vw.n)vw.n=W<560?70:120;vw.n=Math.max(12,Math.min(vw.n,Math.max(20,n*1.4)));const vis=vw.n,RM=Math.max(3,vis*.12);vw.end=Math.max(-vis*.7,Math.min(vw.end||0,n-5));
 const right=n-1+RM-vw.end,L0=right-vis+1,cw=pw/vis,X=i=>(i-L0)*cw+cw/2,s0=Math.max(0,Math.floor(L0)),e=Math.min(n-1,Math.ceil(right)),D=s0<=e?C.slice(s0,e+1):[],live=X(n-1)<=pw+cw;
@@ -435,7 +441,7 @@ if(vw.man){lo=vw.man.lo;hi=vw.man.hi}else{lo=Math.min(...DD.map(x=>x.l));hi=Math
 const y=p=>Tp+(hi-p)/(hi-lo)*ph;G={W,H,R,Tp,Bm,ph,phAll,pw,cw,s0,e,lo,hi,y,X,L0,live,pAt:yy=>hi-(yy-Tp)/ph*(hi-lo),iAt:xx=>L0+(xx-cw/2)/cw};stage.style.background=CP.bg;
 let o=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker><clipPath id="pc"><rect x="0" y="0" width="${pw}" height="${Tp+ph}"/></clipPath></defs>`;
 o+=`<text x="${pw/2}" y="${Tp+ph/2}" text-anchor="middle" dominant-baseline="middle" style="font:700 ${Math.round(Math.min(80,pw/7))}px Inter,sans-serif;fill:${CP.wm};stroke:none">${esc(sym)}</text><g clip-path="url(#pc)">`;
-const ticks=niceTicks(lo,hi,Math.max(4,Math.round(ph/64)));ticks.forEach(p=>o+=`<line x1="0" x2="${pw}" y1="${y(p)}" y2="${y(p)}" stroke="${CP.grid}"/>`);
+const ticks=niceTicks(lo,hi,Math.max(6,Math.round(ph/30)));ticks.forEach(p=>o+=`<line x1="0" x2="${pw}" y1="${y(p)}" y2="${y(p)}" stroke="${CP.grid}"/>`);
 const step=Math.max(1,Math.round(95/cw)),tStart=Math.ceil(s0/step)*step;for(let i=tStart;i<=e;i+=step)o+=`<line x1="${X(i)}" x2="${X(i)}" y1="0" y2="${Tp+ph}" stroke="${CP.grid}"/>`;
 if($('tH').checked)a.heat.forEach((h,k)=>{const p1=a.lo+a.bw*k,p2=p1+a.bw;if(p2<lo||p1>hi)return;const t=Math.pow(h,1.6);o+=`<rect x="0" y="${y(p2)}" width="${pw}" height="${Math.max(1,y(p1)-y(p2)+.5)}" fill="${heatCol(t)}" opacity="${(.03+.25*t).toFixed(3)}"/>`});
 if($('tVo').checked&&D.length){const mv=Math.max(...D.map(x=>x.v||0))||1,bw=Math.max(1,cw*.7);D.forEach((x,j)=>{const hgt=(x.v||0)/mv*ph*.18,cx=X(s0+j);o+=`<rect x="${cx-bw/2}" y="${Tp+ph-hgt}" width="${bw}" height="${hgt}" fill="${x.c>=x.o?CP.up:CP.dn}" opacity="${CP.vol}"/>`})}
