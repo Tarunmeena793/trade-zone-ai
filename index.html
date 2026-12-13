@@ -39,10 +39,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .sw[aria-checked=true]{border-color:var(--liq);color:var(--liq)}
 .sw[aria-checked=true] .k{background:var(--liq)}
 .sw[aria-checked=true] .k::after{left:19px}
-.deck{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:8px;align-items:stretch}.deck>section.card{display:flex;flex-direction:column}.side{display:flex;flex-direction:column;gap:8px;min-width:0}.outl .sc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.outl .why li{font-size:13.5px}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:8px;align-items:stretch}.deck>section.card{display:flex;flex-direction:column}.side{position:relative;min-width:0}.sidein>.card{flex:none}.sidein{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}@media(max-width:1180px){.side{position:static}.sidein{position:static;overflow:visible}}.outl .sc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.outl .why li{font-size:13.5px}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px}
 .symrow{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.golive{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:20;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--pan2);color:var(--ink);border:1px solid var(--line);opacity:.7;box-shadow:0 2px 8px rgba(0,0,0,.35)}.golive:hover{opacity:1}.golive svg{width:17px;height:17px}.golive.spin svg{animation:tzspin .8s linear}
 .stage svg rect{shape-rendering:crispEdges}.stage svg rect[rx]{shape-rendering:auto}.stage svg text{text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased}
 .tools button.spin svg{animation:tzspin .8s linear}@keyframes tzspin{to{transform:rotate(360deg)}}
 #syms{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1 1 100%;min-width:0;padding-bottom:2px;-webkit-mask:linear-gradient(90deg,#000 92%,transparent)}#syms::-webkit-scrollbar{display:none}#syms button{flex:none}
@@ -64,7 +65,7 @@ input.f{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border
 @keyframes blink{50%{opacity:.25}}
 .qp.fu{color:var(--buy)}.qp.fd{color:var(--sell)}
 .qp{transition:color .5s}
-.chartbox{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;grid-template-rows:minmax(0,1fr);flex:1 1 auto;height:auto;min-height:var(--ch,clamp(560px,calc(100vh - 150px),1200px))}.chartbox>.stage{height:100%!important}.tools{min-height:0;max-height:100%}
+.chartbox{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;grid-template-rows:minmax(0,1fr);flex:1 1 auto;height:auto;min-height:var(--ch,clamp(440px,calc(100vh - 290px),860px))}.chartbox>.stage{height:100%!important}.tools{min-height:0;max-height:100%}
 .tools{display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--cbg);border:1px solid var(--line);border-radius:10px;padding:4px 0;overflow-y:auto;scrollbar-width:none}
 .tools button{width:34px;height:31px;min-height:31px;padding:0;display:grid;place-items:center;border:0;background:none;border-radius:6px;color:var(--mute);flex:none}
 .tools button:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
@@ -250,10 +251,10 @@ h3.sh{font-size:15px;margin:0 0 4px}
       <div class="ctl"><div class="seg" id="tf"></div></div></div>
     <div class="quote">
       <div><span class="qs" id="symName"></span><div><span class="qp num" id="px"></span><span class="qc num" id="chg"></span></div><div class="src" id="src"></div></div>
-      <div class="ctl"><div class="seg" id="view"><button data-v="zone" class="on" data-t="v_zone"></button><button data-v="tv">TradingView</button></div><button id="refBtn" title="Refresh chart" aria-label="Refresh chart" style="font-weight:700">↻ <span data-t="ref_l"></span></button><button id="speakBtn" style="background:var(--acc);color:var(--acc2);border:0;font-weight:700"></button></div>
+      <div class="ctl"><div class="seg" id="view"><button data-v="zone" class="on" data-t="v_zone"></button><button data-v="tv">TradingView</button></div><button id="speakBtn" style="background:var(--acc);color:var(--acc2);border:0;font-weight:700"></button></div>
     </div>
     <div class="chartbox"><div class="tools" id="tools" role="toolbar" aria-label="Drawing tools"></div>
-    <div class="stage" id="stage"><svg id="svg"></svg><svg id="ov"></svg><div class="ohlc num" id="ohlc"></div><div id="tvBox" hidden></div><div class="toast" id="toast" role="status" aria-live="polite" hidden></div></div></div>
+    <div class="stage" id="stage"><svg id="svg"></svg><svg id="ov"></svg><div class="ohlc num" id="ohlc"></div><div id="tvBox" hidden></div><div class="toast" id="toast" role="status" aria-live="polite" hidden></div><button class="golive" id="goLive" type="button" title="Refresh &amp; go to latest candle" aria-label="Refresh chart and go to latest candle"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11a7 7 0 1 1-2.05-4.95"/><path d="M18 3.5v4h-4"/></svg></button></div></div>
     <div class="toggles">
       <label><input type="checkbox" id="tH"> <span data-t="tH"></span></label>
       <label><input type="checkbox" id="tZ" checked> <span data-t="tZ"></span></label>
@@ -269,7 +270,7 @@ h3.sh{font-size:15px;margin:0 0 4px}
     <p class="hint" data-t="hint"></p>
   </section>
 
-  <div class="side">
+  <div class="side"><div class="sidein">
   <div class="card outl">
     <h2 data-t="outlook_h"></h2>
     <p class="note" id="htfLine" style="margin:-4px 0 10px"></p>
@@ -290,7 +291,7 @@ h3.sh{font-size:15px;margin:0 0 4px}
     <div class="chips" id="qchips"></div>
     <form class="ask" id="askF" style="margin-top:8px"><input class="f" id="q" data-tp="placeholder" autocomplete="off"><button type="submit" data-t="ask_btn"></button></form>
   </aside>
-  </div>
+  </div></div>
 </div></main>
 
 <section class="band"><div class="wrap"><div class="card">
@@ -715,7 +716,7 @@ async function otpResend(k){const re=k=='a'?$('aRe'):$('rRe');if(re.disabled)ret
 $('aRe').onclick=()=>otpResend('a');$('rRe').onclick=()=>otpResend('r');
 let aBusy=0;const guard=f=>async e=>{e.preventDefault();if(aBusy)return;aBusy=1;const b=e.target.querySelector('[type=submit]');if(b)b.disabled=true;try{await f(e)}finally{aBusy=0;if(b)b.disabled=false}};
 $('aForm').onsubmit=guard($('aForm').onsubmit);$('aReset').onsubmit=guard($('aReset').onsubmit);$('aRecover').onsubmit=guard($('aRecover').onsubmit);
-$('refBtn').onclick=()=>{const b=document.querySelector('[data-act="ref"]');if(b)b.click()};
+$('goLive').onclick=e=>{e.stopPropagation();const b=$('goLive');b.classList.add('spin');setTimeout(()=>b.classList.remove('spin'),900);sigD=null;htfFor='';keepVw={n:vw.n,end:0};open(sym);tvLoad();toast(T.t_refd,2000)};['pointerdown','pointerup','dblclick','wheel'].forEach(ev=>$('goLive').addEventListener(ev,e=>e.stopPropagation()));
 $('logout').onclick=async()=>{try{await sb_.auth.signOut()}catch(e){}};
 function setUser(u){$('who').textContent=u?(u.email||u.phone||''):'';$('logout').hidden=!u}
 async function initAuth(){if(inClaude)return;const isRec=/type=recovery/.test(location.hash+location.search);let cfg=null;try{cfg=await getJSON('/api/config')}catch(e){}if(!cfg||!cfg.url||!cfg.key)return;showAuth(true);authView('main');try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});sb_=window.supabase.createClient(cfg.url,cfg.key)}catch(e){aMsg(fill(T.e_generic,{m:'login service did not load'}));return}
