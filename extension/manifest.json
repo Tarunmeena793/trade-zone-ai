@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "TradingT — AI chart analysis",
+  "short_name": "TradingT",
+  "version": "1.0.0",
+  "description": "Shows TradingT AI analysis (buy/sell zones, liquidity, targets, voice assistant) beside any trading or broker chart. Analysis only — it never places trades.",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "action": { "default_title": "Open TradingT analysis", "default_icon": { "16": "icon16.png", "32": "icon32.png" } },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.binance.com/*",
+        "https://*.coindcx.com/*",
+        "https://*.wazirx.com/*",
+        "https://*.delta.exchange/*",
+        "https://*.india.delta.exchange/*",
+        "https://*.tradingview.com/*",
+        "https://*.exness.com/*",
+        "https://*.xm.com/*",
+        "https://*.vantagemarkets.com/*",
+        "https://*.mql5.com/*",
+        "https://*.metatrader5.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
