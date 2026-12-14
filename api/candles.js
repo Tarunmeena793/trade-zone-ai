@@ -53,7 +53,9 @@ async function yahoo(symbol, tf) {
       const candles = q.timestamp
         .map((t, i) => ({ t, o: o.open[i], h: o.high[i], l: o.low[i], c: o.close[i], v: o.volume?.[i] || 0 }))
         .filter(c => c.o != null && c.h != null && c.l != null && c.c != null);
-      const candles2 = merge(candles, sec).slice(-300);
+      const IVS = { '1m': 60, '2m': 120, '5m': 300, '15m': 900, '30m': 1800, '60m': 3600, '1d': 0, '1wk': 0 };
+      // Yahoo adds a live point that is not on the bar grid; fold it into its bar.
+      const candles2 = merge(merge(candles, IVS[interval] || 0), sec).slice(-300);
       if (candles2.length > 30) return { source: 'Yahoo Finance', candles: candles2 };
     } catch (e) {}
   }
