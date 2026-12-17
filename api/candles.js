@@ -80,6 +80,21 @@ async function oanda(raw, tf) {
   } catch (e) { return null; }
 }
 
+// Bitstamp spot USD (same feed TradingView shows as BITSTAMP:BTCUSD).
+const BST = { '1m': [60, 0], '2m': [60, 120], '3m': [180, 0], '5m': [300, 0], '15m': [900, 0], '30m': [1800, 0], '1h': [3600, 0], '2h': [7200, 0], '4h': [14400, 0], '1d': [86400, 0] };
+async function bitstamp(pair, tf) {
+  const st = BST[tf]; if (!st || !/^[a-z0-9]{4,12}$/.test(pair)) return null;
+  try {
+    const r = await fetch(`https://www.bitstamp.net/api/v2/ohlc/${pair}/?step=${st[0]}&limit=${st[1] ? 600 : 300}`, { headers: { 'User-Agent': 'Mozilla/5.0 TradingT' } });
+    if (!r.ok) return null;
+    const j = await r.json(); const o = j && j.data && j.data.ohlc;
+    if (!Array.isArray(o) || o.length < 60) return null;
+    let c = o.map(k => ({ t: +k.timestamp, o: +k.open, h: +k.high, l: +k.low, c: +k.close, v: +k.volume })).filter(k => isFinite(k.c));
+    if (st[1]) c = merge(c, st[1]);
+    return { source: 'Bitstamp', candles: c.slice(-300) };
+  } catch (e) { return null; }
+}
+
 export default async function handler(req, res) {
   const symbol = String(req.query.symbol || '').toUpperCase().slice(0, 30);
   const tf = YTF[req.query.tf] ? String(req.query.tf) : '1h';
@@ -87,6 +102,8 @@ export default async function handler(req, res) {
   let out = null;
   const raw = String(req.query.raw || '').toUpperCase();
   if (OAN[raw]) out = await oanda(raw, tf);
+  const bs = String(req.query.bs || '').toLowerCase();
+  if (!out && bs) { out = await bitstamp(bs, tf); if (out) { res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=10'); return res.status(200).json({ symbol: raw, ...out }); } }
   if (out) { res.setHeader('Cache-Control', 's-maxage=1, stale-while-revalidate=5'); return res.status(200).json({ symbol: raw, ...out }); }
   if (/USDT$/.test(symbol)) {
     out = await binance(symbol, tf);
