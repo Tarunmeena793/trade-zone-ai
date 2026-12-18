@@ -54,6 +54,17 @@ function swings(C, w = 3) {
   }
   return { hi, lo };
 }
+function sweepOf(c) {
+  const r = { long: false, short: false, lo: null, hi: null }, n = c.length; if (n < 40) return r;
+  const last = c[n - 2];
+  for (let j = n - 2; j >= n - 4; j--) {
+    const pr = c.slice(j - 30, j), lo = Math.min(...pr.map(k => k.l)), hi = Math.max(...pr.map(k => k.h));
+    const va = c.slice(j - 20, j).reduce((s, k) => s + (k.v || 0), 0) / 20, vmax = Math.max(...c.slice(j, n - 1).map(k => k.v || 0)), spike = va > 0 && vmax >= va * 1.8;
+    if (c[j].l < lo && last.c > lo && last.c > last.o && spike) { r.long = true; r.lo = lo; }
+    if (c[j].h > hi && last.c < hi && last.c < last.o && spike) { r.short = true; r.hi = hi; }
+  }
+  return r;
+}
 function analyse(C) {
   const cl = C.map(k => k.c), last = cl[cl.length - 1], a = atr(C), e20 = ema(cl, 20), e50 = ema(cl, 50);
   const sw = swings(C.slice(-150));
@@ -63,7 +74,7 @@ function analyse(C) {
   const sell = above.length ? { lo: above[0] - a * 0.35, hi: above[0] + a * 0.15 } : null;
   const n = cl.length - 1;
   const trend = e20[n] > e50[n] && last > e50[n] ? 'up' : e20[n] < e50[n] && last < e50[n] ? 'down' : 'side';
-  return { last, atr: a, e20: e20[n], e50: e50[n], rsi: rsi(cl), trend, buy, sell, liqUp, liqDn, nextUp: above[1], nextDn: below[1] };
+  return { sweep: sweepOf(C), last, atr: a, e20: e20[n], e50: e50[n], rsi: rsi(cl), trend, buy, sell, liqUp, liqDn, nextUp: above[1], nextDn: below[1] };
 }
 
 const SB = () => ({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY });
@@ -82,7 +93,7 @@ async function askClaude(sym, tf, a, h, C) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) return null;
   const rows = C.slice(-40).map(k => `${new Date(k.t * 1000).toISOString().slice(11, 16)} ${k.o} ${k.h} ${k.l} ${k.c}`).join('\n');
   const f = v => v == null ? 'n/a' : (+v).toFixed(2);
-  const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.
+  const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.${a.sweep.long ? ` IMPORTANT: a bullish liquidity sweep just happened (price took out the recent low ${f(a.sweep.lo)} and closed back above it on a volume spike) - a strong long reversal even against the bigger trend.` : ''}${a.sweep.short ? ` IMPORTANT: a bearish liquidity sweep just happened (price took out the recent high ${f(a.sweep.hi)} and closed back below it on a volume spike) - a strong short reversal even against the bigger trend.` : ''}
 Buy zone ${a.buy ? f(a.buy.lo) + '-' + f(a.buy.hi) : 'none'}; sell zone ${a.sell ? f(a.sell.lo) + '-' + f(a.sell.hi) : 'none'}; liquidity below ${f(a.liqDn)}, above ${f(a.liqUp)}; next levels ${f(a.nextDn)} / ${f(a.nextUp)}.
 Last 40 candles (UTC time open high low close):
 ${rows}
@@ -121,13 +132,13 @@ async function scanOne({ sym, tf }) {
   const nowOpen = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.open&select=id`);
   if (nowOpen.length) return { sym, tf, open: true };
   const a = analyse(C), pad = a.atr;
-  const nearBuy = (a.buy && a.last >= a.buy.lo - pad && a.last <= a.buy.hi + pad) || (a.liqDn && a.last - a.liqDn <= pad);
-  const nearSell = (a.sell && a.last >= a.sell.lo - pad && a.last <= a.sell.hi + pad) || (a.liqUp && a.liqUp - a.last <= pad);
+  const nearBuy = a.sweep.long || (a.buy && a.last >= a.buy.lo - pad && a.last <= a.buy.hi + pad) || (a.liqDn && a.last - a.liqDn <= pad);
+  const nearSell = a.sweep.short || (a.sell && a.last >= a.sell.lo - pad && a.last <= a.sell.hi + pad) || (a.liqUp && a.liqUp - a.last <= pad);
   if (!nearBuy && !nearSell) return { sym, tf, skip: 'not at a zone' };
   const closedT = C[C.length - 2].t, sk = `ask|${sym}|${tf}`;
   if ((await state(sk)) === closedT) return { sym, tf, skip: 'already checked this candle' };
   const H = analyse(await candles(sym, HTF[tf] || '1h'));
-  const okLong = nearBuy && H.trend !== 'down', okShort = nearSell && H.trend !== 'up';
+  const okLong = nearBuy && (H.trend !== 'down' || a.sweep.long), okShort = nearSell && (H.trend !== 'up' || a.sweep.short);
   if (!okLong && !okShort) { await setState(sk, closedT); return { sym, tf, skip: 'zone is against the bigger trend' }; }
   if (aiLeft <= 0) return { sym, tf, skip: 'daily AI limit reached' };
   aiLeft--; await setState(sk, closedT);
@@ -135,7 +146,7 @@ async function scanOne({ sym, tf }) {
   if (!g || !/^(long|short)$/.test(String(g.direction).toLowerCase())) return { sym, wait: g && g.reason };
   const dir = String(g.direction).toLowerCase(), L = dir === 'long';
   if ((L && !nearBuy) || (!L && !nearSell)) return { sym, skip: 'direction not at its zone' };
-  if ((L && H.trend === 'down') || (!L && H.trend === 'up')) return { sym, skip: 'against 1h trend' };
+  if ((L && H.trend === 'down' && !a.sweep.long) || (!L && H.trend === 'up' && !a.sweep.short)) return { sym, skip: 'against 1h trend' };
   if ((+g.score || 0) < 3 || (+g.confidence || 0) < 50) return { sym, skip: 'weak score' };
   const last = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.loss&dir=eq.${dir}&order=closed_at.desc&limit=1&select=*`);
   if (last[0] && Date.now() - Date.parse(last[0].closed_at) < SEC[tf] * 1000 * 24 && Math.abs(a.last - last[0].entry) < a.atr * 2) return { sym, skip: 'just failed here' };
