@@ -24,6 +24,11 @@ async function candles(sym, tf) {
     const j = await getJSON(`https://fapi.binance.com/fapi/v1/klines?symbol=${FUT[sym]}&interval=${tf}&limit=300`);
     return j.map(k => ({ t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
   }
+  if (['5m', '15m', '1h'].includes(tf)) {
+    const prod = sym.replace(/USDT$/, '-USD');
+    const j = await getJSON(`https://api.exchange.coinbase.com/products/${prod}/candles?granularity=${SEC[tf]}`);
+    return j.map(k => ({ t: +k[0], o: +k[3], h: +k[2], l: +k[1], c: +k[4], v: +k[5] })).sort((x, y) => x.t - y.t);
+  }
   const pair = sym.replace(/USDT$/, 'usd').toLowerCase();
   const j = await getJSON(`https://www.bitstamp.net/api/v2/ohlc/${pair}/?step=${SEC[tf]}&limit=300`);
   return j.data.ohlc.map(k => ({ t: +k.timestamp, o: +k.open, h: +k.high, l: +k.low, c: +k.close, v: +k.volume }));

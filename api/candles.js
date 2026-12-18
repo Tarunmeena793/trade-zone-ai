@@ -95,6 +95,26 @@ async function bitstamp(pair, tf, end) {
   } catch (e) { return null; }
 }
 
+// Coinbase spot USD: dense candles for short timeframes. [time, low, high, open, close, volume]
+const CBT = { '1m': [60, 0], '2m': [60, 120], '3m': [60, 180], '5m': [300, 0], '15m': [900, 0], '30m': [900, 1800], '1h': [3600, 0], '2h': [3600, 7200] };
+async function coinbase(prod, tf, end) {
+  const st = CBT[tf]; if (!st || !/^[A-Z0-9]{2,10}-USD$/.test(prod)) return null;
+  const g = st[0], pages = st[1] ? 3 : 1; let to = end ? end + 1 : Math.floor(Date.now() / 1000), all = [];
+  try {
+    for (let i = 0; i < pages; i++) {
+      const from = to - g * 300;
+      const r = await fetch(`https://api.exchange.coinbase.com/products/${prod}/candles?granularity=${g}&start=${new Date(from * 1000).toISOString()}&end=${new Date(to * 1000).toISOString()}`, { headers: { 'User-Agent': 'Mozilla/5.0 TradingT' } });
+      if (!r.ok) break; const j = await r.json(); if (!Array.isArray(j) || !j.length) break;
+      all = all.concat(j); to = from;
+    }
+    let c = all.map(k => ({ t: +k[0], o: +k[3], h: +k[2], l: +k[1], c: +k[4], v: +k[5] })).filter(k => isFinite(k.c) && (!end || k.t <= end)).sort((x, y) => x.t - y.t);
+    c = c.filter((k, i) => !i || k.t !== c[i - 1].t);
+    if (st[1]) c = merge(c, st[1]);
+    if (c.length < (end ? 1 : 60)) return null;
+    return { source: 'Coinbase', candles: end ? c : c.slice(-500) };
+  } catch (e) { return null; }
+}
+
 export default async function handler(req, res) {
   const symbol = String(req.query.symbol || '').toUpperCase().slice(0, 30);
   const tf = YTF[req.query.tf] ? String(req.query.tf) : '1h';
@@ -102,6 +122,8 @@ export default async function handler(req, res) {
   let out = null;
   const raw = String(req.query.raw || '').toUpperCase();
   if (OAN[raw]) out = await oanda(raw, tf);
+  const cb = String(req.query.cb || '').toUpperCase();
+  if (!out && cb && CBT[tf]) { const end = /^\d{9,11}$/.test(String(req.query.end || '')) ? +req.query.end : 0; const o2 = await coinbase(cb, tf, end); if (o2) { res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=10'); return res.status(200).json({ symbol: raw, ...o2 }); } }
   const bs = String(req.query.bs || '').toLowerCase();
   if (!out && bs) { const end = /^\d{9,11}$/.test(String(req.query.end || '')) ? +req.query.end : 0; out = await bitstamp(bs, tf, end); if (out) { res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=10'); return res.status(200).json({ symbol: raw, ...out }); } }
   if (out) { res.setHeader('Cache-Control', 's-maxage=1, stale-while-revalidate=5'); return res.status(200).json({ symbol: raw, ...out }); }
