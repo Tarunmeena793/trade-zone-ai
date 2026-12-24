@@ -4,6 +4,7 @@
 // asks Claude whether there is a clean setup. Saves trades in the "signals" table.
 import { sameSecret } from '../lib/guard.js';
 import { readHistory, historyText } from '../lib/history.js';
+import { verdict, votesText } from '../lib/strategies.js';
 export const config = { maxDuration: 60 };
 
 // Markets and timeframes to scan. Override in Vercel with SCAN_SYMS / SCAN_TFS (comma separated).
@@ -160,15 +161,15 @@ async function justFailed(sym, tf, dir, a) {
 }
 
 // Asks the AI. Returns { row } for a trade or { why } for no trade.
-async function aiTrade({ sym, tf, a, H, C, canLong, canShort, nearBuy, nearSell, done }) {
+async function aiTrade({ sym, tf, a, H, C, V, canLong, canShort, nearBuy, nearSell, done }) {
   const past = historyText(await readHistory(sym, sym, tf).catch(() => null), tf);
-  const g = await askClaude(sym, tf, a, H, C, past);
+  const g = await askClaude(sym, tf, a, H, C, [votesText(V), past].filter(Boolean).join('\n'));
   await done(); // only after a real answer, so a failed call is tried again next run
   const dir = String((g && g.direction) || '').toLowerCase(), L = dir === 'long';
   if (dir !== 'long' && dir !== 'short') return { why: g && g.reason };
   if (L ? !canLong : !canShort) return { why: 'direction not at its zone' };
   if ((L && H.trend === 'down' && !a.sweep.long) || (!L && H.trend === 'up' && !a.sweep.short)) return { why: 'against the bigger trend' };
-  const need = (L ? nearBuy : nearSell) || a.mom.big ? 3 : 4; // small momentum away from a zone needs a stronger setup
+  const need = (L ? nearBuy : nearSell) || a.mom.big || V.dir === dir ? 3 : 4; // small momentum away from a zone needs a stronger setup
   if ((+g.score || 0) < need || (+g.confidence || 0) < 50) return { why: 'weak score' };
   if (await justFailed(sym, tf, dir, a)) return { why: 'just failed here' };
   const px = a.last; let stop = +g.stop;
@@ -188,14 +189,17 @@ async function scanOne({ sym, tf }) {
   const a = analyse(C), pad = a.atr;
   const nearBuy = a.sweep.long || (a.buy && a.last >= a.buy.lo - pad && a.last <= a.buy.hi + pad) || (a.liqDn && a.last - a.liqDn <= pad);
   const nearSell = a.sweep.short || (a.sell && a.last >= a.sell.lo - pad && a.last <= a.sell.hi + pad) || (a.liqUp && a.liqUp - a.last <= pad);
-  const canLong = nearBuy || a.mom.dir === 'long', canShort = nearSell || a.mom.dir === 'short';
-  const closedT = C[C.length - 2].t, sk = `ask|${sym}|${tf}`, mk = `mom|${sym}|${tf}`;
+  // All classic strategies vote on the closed candles. Not on 1m: every one of them lost money there after fees.
+  const none = { dir: null, up: [], down: [], core: [] }, V = tf === '1m' ? none : verdict(C.slice(0, -1));
+  const canLong = nearBuy || a.mom.dir === 'long' || V.dir === 'long', canShort = nearSell || a.mom.dir === 'short' || V.dir === 'short';
+  const closedT = C[C.length - 2].t, sk = `ask|${sym}|${tf}`, mk = `mom|${sym}|${tf}`, vk = `strat|${sym}|${tf}`;
+  const strat = V.dir && (await state(vk)) < closedT ? V.dir : null;
   // The scan runs every 5 minutes, so on 1m it looks back over the 5 candles closed since the last run.
   let burst = burstOf(C, a.atr, tf === '1m' ? 5 : 2);
   if (burst && (await state(mk)) >= burst.t) burst = null;
   // 1m uses the momentum rule only: asking the AI about every 1m candle would cost too much.
   const wantAI = tf !== '1m' && (canLong || canShort) && (await state(sk)) !== closedT;
-  if (!burst && !wantAI) return { sym, tf, skip: 'nothing new' };
+  if (!burst && !strat && !wantAI) return { sym, tf, skip: 'nothing new' };
   const H = analyse(await candles(sym, HTF[tf] || '1h'));
   const okLong = canLong && (H.trend !== 'down' || a.sweep.long), okShort = canShort && (H.trend !== 'up' || a.sweep.short);
   let row = null, why = 'against the bigger trend';
@@ -203,16 +207,21 @@ async function scanOne({ sym, tf }) {
   else if (wantAI && aiLeft <= 0) why = 'daily AI limit reached';
   else if (wantAI) {
     aiLeft--;
-    try { ({ row = null, why } = await aiTrade({ sym, tf, a, H, C, canLong, canShort, nearBuy, nearSell, done: () => setState(sk, closedT) })); }
-    catch (e) { if (!burst) throw e; console.error('AI failed, momentum rule only', sym, tf, String(e.message || e).slice(0, 200)); }
+    try { ({ row = null, why } = await aiTrade({ sym, tf, a, H, C, V, canLong, canShort, nearBuy, nearSell, done: () => setState(sk, closedT) })); }
+    catch (e) { if (!burst && !strat) throw e; console.error('AI failed, fixed rules only', sym, tf, String(e.message || e).slice(0, 200)); }
+  }
+  const byRule = (dir, reason) => { const L = dir === 'long', px = a.last, r = a.atr * 1.5; return { sym, tf, dir, entry: px, stop: L ? px - r : px + r, target: L ? px + 2 * r : px - 2 * r, conf: 0, score: 0, reason }; };
+  const free = async dir => H.trend !== (dir === 'long' ? 'down' : 'up') && !(await justFailed(sym, tf, dir, a));
+  // The tested combination of strategies gives a trade by rule when it is not against the bigger trend.
+  if (!row && strat && await free(strat)) {
+    const agree = strat === 'long' ? V.up : V.down;
+    row = byRule(strat, `Strategy rule: ${agree.length} strategies agree (${agree.join(', ')}). This trade follows a fixed rule and the AI did not confirm it.`.slice(0, 400));
   }
   // A big momentum candle that is not against the bigger trend gives a trade by rule, even when the AI waits.
-  if (!row && burst && H.trend !== (burst.dir === 'long' ? 'down' : 'up') && !(await justFailed(sym, tf, burst.dir, a))) {
-    const L = burst.dir === 'long', px = a.last, r = a.atr * 1.5;
-    row = { sym, tf, dir: burst.dir, entry: px, stop: L ? px - r : px + r, target: L ? px + 2 * r : px - 2 * r, conf: 0, score: 0, reason: 'Momentum rule: a big momentum candle closed on high volume. This trade follows a fixed rule and the AI did not confirm it, so the risk is high.' };
-  }
+  if (!row && burst && await free(burst.dir)) row = byRule(burst.dir, 'Momentum rule: a big momentum candle closed on high volume. This trade follows a fixed rule and the AI did not confirm it, so the risk is high.');
   if (row) await sb('signals', 'POST', row);
   if (burst) await setState(mk, burst.t);
+  if (strat) await setState(vk, closedT);
   return row ? { sym, tf, created: row, closedBefore } : { sym, tf, wait: why };
 }
 
