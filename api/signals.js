@@ -1,3 +1,4 @@
+import { statsHandler } from '../lib/stats.js';
 // Public list of the server-made trades for one symbol and timeframe.
 // "scan" is when the server scanner last finished without an error (unix seconds, 0 = never).
 // The website makes its own trades when the scanner is not running.
@@ -9,6 +10,7 @@ async function lastScan(url, sym, tf) {
   } catch (e) { return 0; }
 }
 export default async function handler(req, res) {
+  if (req.query.report) return statsHandler(req, res);
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_ANON_KEY;
   const sym = String(req.query.sym || '').toUpperCase(), tf = String(req.query.tf || '');
   if (!url || !key) return res.status(200).json({ rows: [], scan: 0 });
