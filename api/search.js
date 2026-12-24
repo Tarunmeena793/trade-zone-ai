@@ -29,9 +29,10 @@ async function binanceCoins() {
 }
 
 const MAP = { CURRENCY: 'forex', FUTURE: 'forex', COMMODITY: 'forex' };
+// Indian shares and indices are not offered on this site.
+const indian = q => /\.(NS|BO)$/.test(q.symbol) || /^\^(NSE|BSE|CNX)/.test(q.symbol) || ['NSI', 'BSE', 'NSE'].includes(q.exchange);
 function market(q) {
   if (MAP[q.quoteType]) return MAP[q.quoteType];
-  if (/\.(NS|BO)$/.test(q.symbol) || /^\^(NSE|BSE|CNX)/.test(q.symbol) || ['NSI', 'BSE', 'NSE'].includes(q.exchange)) return 'india';
   return 'us';
 }
 
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
 
   for (const x of (yh && yh.quotes) || []) {
     if (!x.symbol || !/^[\^A-Z0-9.=&-]{1,25}$/.test(x.symbol)) continue;
-    if (!['EQUITY', 'ETF', 'INDEX', 'CURRENCY', 'FUTURE', 'CRYPTOCURRENCY', 'MUTUALFUND'].includes(x.quoteType)) continue;
+    if (!['EQUITY', 'ETF', 'INDEX', 'CURRENCY', 'FUTURE', 'CRYPTOCURRENCY', 'MUTUALFUND'].includes(x.quoteType) || indian(x)) continue;
     if (x.quoteType === 'CRYPTOCURRENCY') {
       const b = x.symbol.replace(/-USD$/, '') + 'USDT';
       if (list.includes(b)) { add({ s: b, name: (x.shortname || x.longname || b), m: 'crypto', src: 'Binance' }); continue; }

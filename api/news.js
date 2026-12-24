@@ -1,9 +1,8 @@
 // Today's market headlines from Google News (no key needed), cached 10 minutes.
-// GET /api/news?m=crypto|forex|india|us&lang=hi
+// GET /api/news?m=crypto|forex|us&lang=hi
 const Q = {
   crypto: 'bitcoin OR crypto market when:1d',
   forex: 'gold price OR dollar forex when:1d',
-  india: 'Sensex OR Nifty stock market when:1d',
   us: 'Wall Street OR "S&P 500" OR Nasdaq stocks when:1d'
 };
 const dec = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();

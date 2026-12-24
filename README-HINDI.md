@@ -94,8 +94,6 @@ api/tts.js और api/news.js नई हैं; index.html और api/candles.js
   3. Vercel → Settings → Environment Variables → OANDA_TOKEN = वो token → Save → Redeploy।
   4. भाव के नीचे "हर सेकंड लाइव · OANDA" दिखने लगेगा।
   अगर भारत से OANDA का अकाउंट न बने, तो बताइए — दूसरी सर्विस जोड़ देंगे।
-- इंडियन मार्केट (Nifty, Bank Nifty, शेयर) का बिल्कुल रियल-टाइम भाव सिर्फ़ ब्रोकर की API (जैसे Upstox या Zerodha) से मिलता है;
-  अभी ये Yahoo से लगभग 15 मिनट पीछे आता है। ब्रोकर API अगले कदम में जोड़ सकते हैं।
 
 ## WhatsApp पर अपने आप सिग्नल (Meta का आधिकारिक WhatsApp Cloud API)
 वेबसाइट पर नंबर डालकर "सिग्नल WhatsApp पर भेजो" चालू करने के बाद, फ़ॉरेक्स और क्रिप्टो के नए सिग्नल और टारगेट/स्टॉप लगने की ख़बर
