@@ -224,7 +224,7 @@ header .wrap>.ctl{margin-left:auto;flex-wrap:nowrap;gap:8px}header .who:first-ch
 @media(max-width:1599px){#who{display:none}}@media(max-width:1260px) and (min-width:1161px){#alertSw span:last-child{display:none}#hs{flex-basis:220px}}
 /* main */
 .deck{grid-template-columns:minmax(0,1fr) 380px;gap:0;border-bottom:1px solid var(--line)}
-.deck>section.card{position:relative;display:grid;grid-template:"t q" auto "t b" auto "t s" minmax(0,1fr)/92px minmax(0,1fr);padding:0;height:max(660px,calc(100vh - 65px));background:var(--bg)}
+.deck>section.card{position:relative;display:grid;grid-template:"t q" auto "t b" auto "t s" minmax(0,1fr)/92px minmax(0,1fr);padding:0;height:max(650px,calc(98vh - 65px));background:var(--bg)}
 .deck>section.card>*{min-width:0}.chartbox{display:contents}
 .card .tools{grid-area:t;border:0;border-right:1px solid var(--line);border-radius:0;background:none;padding:8px 6px;gap:1px;justify-content:space-between;align-items:stretch}
 .tools hr{display:none}.tgrp{display:block;flex:none}
@@ -336,7 +336,7 @@ html:not(.intro) :is(#intro,#introSkip){display:none}html.intro .brand{visibilit
 .card.fs .qhead{left:72px}}
 @media(min-width:1500px){.deck>section.card{--bar:46px;grid-template:"t q b" 46px "t s s" minmax(0,1fr)/56px auto minmax(0,1fr)}.quote{padding-right:4px!important}.tbar{border-bottom:1px solid var(--line)}.stage{border-top:0}}
 @media(min-width:1500px) and (max-width:1700px){.tbar .ttfq .note{display:none}#setBtn span{display:none}#ctype{max-width:104px}#tf button{padding:4px 8px}}
-@media(max-height:820px) and (min-width:1161px){.tools button:not(.tmore){height:36px;min-height:36px}.tools hr{margin:3px auto}}
+@media(max-height:840px) and (min-width:1161px){.tools button:not(.tmore),.tools .tmore{height:34px!important;min-height:34px!important}.card .tools{gap:1px}.tools hr{margin:3px auto}}
 </style>
 <meta name="description" content="TradingT — free AI trading chart for Bitcoin, crypto, gold, forex and US stocks. Live buy and sell zones, liquidity levels, AI trade signals with reasons, today's market news and voice alerts in Hindi and English.">
 <meta name="theme-color" content="#0a0a0b">
@@ -658,10 +658,10 @@ function tagBox(x,y,txt,c,maxX){const w=String(txt).length*6.3+14;if(maxX)x=Math
 function niceTicks(lo,hi,c){const mid=Math.abs((lo+hi)/2)||1,minS=Math.pow(10,Math.round(Math.log10(mid/1000))-1),r=Math.max((hi-lo)/c,minS*.999),m=Math.pow(10,Math.floor(Math.log10(r))),s=[1,2,5,10].map(k=>k*m).find(k=>k>=r)||10*m,o=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)o.push(v);return o}
 const IND={};let indK='';function ind(k,fn){const L=C[C.length-1],key=C.length+'|'+C[0].t+'|'+L.t+'|'+L.c;if(key!=indK){indK=key;for(const q in IND)delete IND[q]}return IND[k]||(IND[k]=fn())}
 function draw(){if(!A||view!='zone'||!C.length)return;const W=stage.clientWidth,H=stage.clientHeight,a=A,n=C.length,R=W<560?76:92,Tp=innerWidth>1160?72:34,Bm=28,pw=W-R;let ph=H-Tp-Bm;
-if(!vw.n)vw.n=W<560?70:120;vw.n=Math.max(12,Math.min(vw.n,Math.max(20,n*1.4)));const vis=vw.n,RM=rmOf(vis);vw.end=Math.max(-vis*.7,Math.min(vw.end||0,n-5));
+if(!vw.n)vw.n=W<560?72:123;vw.n=Math.max(12,Math.min(vw.n,Math.max(20,n*1.4)));const vis=vw.n,RM=rmOf(vis);vw.end=Math.max(-vis*.7,Math.min(vw.end||0,n-5));
 const right=n-1+RM-vw.end,L0=right-vis+1,cw=pw/vis,X=i=>(i-L0)*cw+cw/2,s0=Math.max(0,Math.floor(L0)),e=Math.min(n-1,Math.ceil(right)),D=s0<=e?C.slice(s0,e+1):[],live=X(n-1)<=pw+cw;if(L0<20&&src&&src.k=='live')setTimeout(loadOlder,0);
 const phAll=ph;ph=$('tR').checked?phAll*.76:phAll;let lo,hi;const DD=D.length?D:[C[n-1]];
-if(vw.man){lo=vw.man.lo;hi=vw.man.hi}else{lo=Math.min(...DD.map(x=>x.l));hi=Math.max(...DD.map(x=>x.h));{const os=typeof openSig=='function'?openSig():null;if(live&&os)[os.stop,os.target,os.entry].forEach(p=>{if(isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p)}});else if(live&&$('tP').checked)[PA().up.tgt,PA().dn.tgt].forEach(p=>{lo=Math.min(lo,p);hi=Math.max(hi,p)})}const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad}
+if(vw.man){lo=vw.man.lo;hi=vw.man.hi}else{lo=Math.min(...DD.map(x=>x.l));hi=Math.max(...DD.map(x=>x.h));{const os=typeof openSig=='function'?openSig():null;if(live&&os)[os.stop,os.target,os.entry].forEach(p=>{if(isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p)}});else if(live&&$('tP').checked)[PA().up.tgt,PA().dn.tgt].forEach(p=>{lo=Math.min(lo,p);hi=Math.max(hi,p)})}const pad=(hi-lo)*.09||1;lo-=pad;hi+=pad}
 const y=p=>Tp+(hi-p)/(hi-lo)*ph;G={W,H,R,Tp,Bm,ph,phAll,pw,cw,s0,e,lo,hi,y,X,L0,live,pAt:yy=>hi-(yy-Tp)/ph*(hi-lo),iAt:xx=>L0+(xx-cw/2)/cw};stage.style.background=CP.bg;
 let o=`<defs>${[['U','#0fbd97'],['R','#ff3d51']].map(([k,c])=>[['u',0,1],['d',1,0]].map(([d,a,b])=>`<linearGradient id="g${k}${d}" x1="0" x2="0" y1="${a}" y2="${b}"><stop offset="0" stop-color="${c}" stop-opacity=".42"/><stop offset="1" stop-color="${c}" stop-opacity=".12"/></linearGradient>`).join('')).join('')}<linearGradient id="gbg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2962ff" stop-opacity=".07"/><stop offset=".6" stop-color="#2962ff" stop-opacity="0"/></linearGradient><linearGradient id="gar" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Tp}" y2="${Tp+ph}"><stop offset="0" stop-color="#2962ff" stop-opacity=".26"/><stop offset="1" stop-color="#2962ff" stop-opacity="0"/></linearGradient>${[CP.up,CP.dn].map((c,k)=>`<linearGradient id="gv${k}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Tp+ph*(pw<520?.88:.82)}" y2="${Tp+ph}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset="1" stop-color="${c}" stop-opacity=".22"/></linearGradient>`).join()}<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker><clipPath id="pc"><rect x="0" y="0" width="${pw}" height="${Tp+ph}"/></clipPath></defs>`;
 o+=`<text x="${pw/2}" y="${Tp+ph/2}" text-anchor="middle" dominant-baseline="middle" style="font:700 ${Math.round(Math.min(80,pw/7))}px Inter,sans-serif;fill:${CP.wm};stroke:none"></text><g clip-path="url(#pc)">`;
