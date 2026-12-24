@@ -90,7 +90,7 @@ async function sb(path, method = 'GET', body) {
 }
 
 async function askClaude(sym, tf, a, h, C) {
-  const key = process.env.ANTHROPIC_API_KEY; if (!key) return null;
+  const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('ANTHROPIC_API_KEY not set');
   const rows = C.slice(-40).map(k => `${new Date(k.t * 1000).toISOString().slice(11, 16)} ${k.o} ${k.h} ${k.l} ${k.c}`).join('\n');
   const f = v => v == null ? 'n/a' : (+v).toFixed(2);
   const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.${a.sweep.long ? ` IMPORTANT: a bullish liquidity sweep just happened (price took out the recent low ${f(a.sweep.lo)} and closed back above it on a volume spike) - a strong long reversal even against the bigger trend.` : ''}${a.sweep.short ? ` IMPORTANT: a bearish liquidity sweep just happened (price took out the recent high ${f(a.sweep.hi)} and closed back below it on a volume spike) - a strong short reversal even against the bigger trend.` : ''}
@@ -102,11 +102,15 @@ Score the setup with 5 checks, one point each: 1) price is at the buy zone for a
 Reply with only JSON: {"direction":"long|short|wait","stop":number,"target":number,"confidence":0-100,"score":0-5,"reason":"2 short sentences in plain English"}`;
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5', max_tokens: 600, messages: [{ role: 'user', content: prompt }] })
+    signal: AbortSignal.timeout(45000),
+    // The model thinks before it answers and thinking counts towards max_tokens, so leave plenty of room.
+    body: JSON.stringify({ model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5', max_tokens: 6000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: prompt }] })
   });
   const j = await r.json(); if (!r.ok) throw new Error('claude ' + (j?.error?.message || r.status));
   const out = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  return JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+  const i = out.indexOf('{'), k = out.lastIndexOf('}');
+  if (i < 0 || k < i) throw new Error('claude gave no answer, stop_reason ' + j.stop_reason);
+  return JSON.parse(out.slice(i, k + 1));
 }
 
 async function state(k) { const r = await sb(`scan_state?k=eq.${encodeURIComponent(k)}&select=v`); return r[0] ? +r[0].v : 0; }
@@ -141,8 +145,9 @@ async function scanOne({ sym, tf }) {
   const okLong = nearBuy && (H.trend !== 'down' || a.sweep.long), okShort = nearSell && (H.trend !== 'up' || a.sweep.short);
   if (!okLong && !okShort) { await setState(sk, closedT); return { sym, tf, skip: 'zone is against the bigger trend' }; }
   if (aiLeft <= 0) return { sym, tf, skip: 'daily AI limit reached' };
-  aiLeft--; await setState(sk, closedT);
+  aiLeft--;
   const g = await askClaude(sym, tf, a, H, C);
+  await setState(sk, closedT); // only after a real answer, so a failed call is tried again next run
   if (!g || !/^(long|short)$/.test(String(g.direction).toLowerCase())) return { sym, wait: g && g.reason };
   const dir = String(g.direction).toLowerCase(), L = dir === 'long';
   if ((L && !nearBuy) || (!L && !nearSell)) return { sym, skip: 'direction not at its zone' };
@@ -170,8 +175,9 @@ export default async function handler(req, res) {
   let used = 0; try { used = await state(day); } catch (e) { return res.status(500).json({ error: 'tables_missing', detail: String(e.message).slice(0, 200) }); }
   aiLeft = Math.max(0, MAX_AI - used);
   const before = aiLeft;
-  const out = await Promise.all(PAIRS.map(p => scanOne(p).catch(e => ({ sym: p.sym, tf: p.tf, error: String(e.message || e).slice(0, 200) }))));
+  const out = await Promise.all(PAIRS.map(p => scanOne(p).then(async r => { await setState(`ok|${p.sym}|${p.tf}`, Math.floor(Date.now() / 1000)); return r; }).catch(e => ({ sym: p.sym, tf: p.tf, error: String(e.message || e).slice(0, 200) }))));
   const spent = before - aiLeft; if (spent) await setState(day, used + spent);
+  out.filter(o => o.error).forEach(o => console.error('scan failed', o.sym, o.tf, o.error));
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({ at: new Date().toISOString(), out });
 }
