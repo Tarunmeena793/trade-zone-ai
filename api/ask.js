@@ -1,7 +1,9 @@
 // Sends the visitor's question (and an optional chart screenshot) to Claude.
 // Needs the ANTHROPIC_API_KEY setting in Vercel. CLAUDE_MODEL is optional.
+import { guard } from '../lib/guard.js';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'post_only' });
+  if (guard(req, res, 'ask', { perMin: 15, perDay: 400 })) return;
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(500).json({ error: 'no_key' });
 
@@ -28,7 +30,8 @@ export default async function handler(req, res) {
       body: JSON.stringify({ model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5', max_tokens: 4000, messages: msgs })
     });
     const j = await r.json();
-    if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: j?.error?.message || 'api_error' });
+    if (!r.ok) console.error('ask failed', r.status, j?.error?.message);
+    if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: 'api_error' });
     const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     res.status(200).json({ text });
   } catch (e) {

@@ -2,6 +2,7 @@
 // Needs in Vercel: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, CRON_SECRET.
 // It checks open trades (target/stop hit) and, only when price sits at a zone,
 // asks Claude whether there is a clean setup. Saves trades in the "signals" table.
+import { sameSecret } from '../lib/guard.js';
 import { readHistory, historyText } from '../lib/history.js';
 export const config = { maxDuration: 60 };
 
@@ -183,7 +184,7 @@ async function scanOne({ sym, tf }) {
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
   const given = req.query.key || String(req.headers.authorization || '').replace(/^Bearer /, '');
-  if (!secret || given !== secret) return res.status(401).json({ error: 'unauthorized' });
+  if (!sameSecret(given, secret)) return res.status(401).json({ error: 'unauthorized' });
   if (!SB().url || !SB().key) return res.status(500).json({ error: 'supabase_not_set' });
   const day = 'ai|' + new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   let used = 0; try { used = await state(day); } catch (e) { return res.status(500).json({ error: 'tables_missing', detail: String(e.message).slice(0, 200) }); }

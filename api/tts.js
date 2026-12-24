@@ -5,15 +5,17 @@
 // POST /api/tts {text, voice, lang, rate} -> {audio: base64 mp3}
 const RANK = n => /Chirp3-HD|Chirp-HD/.test(n) ? 0 : /Neural2/.test(n) ? 1 : /Wavenet/.test(n) ? 2 : /Studio/.test(n) ? 1 : 3;
 
+import { guard } from '../lib/guard.js';
 export default async function handler(req, res) {
   const key = process.env.GOOGLE_TTS_KEY;
   if (!key) return res.status(501).json({ error: 'no_key' });
+  if (guard(req, res, 'tts', { perMin: 60, perDay: 1500, origin: req.method !== 'GET' })) return;
   try {
     if (req.method === 'GET') {
       const lang = String(req.query.lang || 'hi-IN').slice(0, 12);
       const r = await fetch(`https://texttospeech.googleapis.com/v1/voices?languageCode=${encodeURIComponent(lang)}&key=${key}`);
       const j = await r.json();
-      if (!r.ok) return res.status(502).json({ error: j?.error?.message || 'tts_error' });
+      if (!r.ok) return res.status(502).json({ error: 'tts_error' });
       const voices = (j.voices || [])
         .filter(v => v.languageCodes?.includes(lang))
         .sort((a, b) => RANK(a.name) - RANK(b.name) || a.name.localeCompare(b.name))
@@ -35,7 +37,7 @@ export default async function handler(req, res) {
       r = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${key}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     }
     const j = await r.json();
-    if (!r.ok) return res.status(502).json({ error: j?.error?.message || 'tts_error' });
+    if (!r.ok) return res.status(502).json({ error: 'tts_error' });
     return res.status(200).json({ audio: j.audioContent });
   } catch (e) {
     return res.status(500).json({ error: 'tts_failed' });

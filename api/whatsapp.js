@@ -5,10 +5,12 @@
 // Only fixed-format signal messages can be sent, and each number is rate-limited.
 const sent = new Map();
 const num = v => Number.isFinite(+v) ? (+v).toLocaleString('en-IN', { maximumFractionDigits: 4 }) : '';
+import { guard } from '../lib/guard.js';
 export default async function handler(req, res) {
   const { WA_TOKEN, WA_PHONE_ID, WA_TEMPLATE } = process.env;
   if (!WA_TOKEN || !WA_PHONE_ID || !WA_TEMPLATE) return res.status(501).json({ error: 'not_configured' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'post_only' });
+  if (guard(req, res, 'wa', { perMin: 6, perDay: 60 })) return;
   const b = req.body || {};
   const to = String(b.to || '').replace(/[^\d]/g, '');
   const kind = ['open', 'win', 'loss'].includes(b.kind) ? b.kind : null;
@@ -27,7 +29,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: { name: WA_TEMPLATE, language: { code: process.env.WA_LANG || 'en' }, components: [{ type: 'body', parameters: params }] } })
     });
     const j = await r.json();
-    if (!r.ok) return res.status(502).json({ error: j?.error?.message || 'whatsapp_error' });
+    if (!r.ok) return res.status(502).json({ error: 'whatsapp_error' });
     return res.status(200).json({ ok: true });
   } catch (e) { return res.status(500).json({ error: 'failed' }); }
 }
