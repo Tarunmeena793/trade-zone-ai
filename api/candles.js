@@ -115,6 +115,17 @@ async function coinbase(prod, tf, end) {
   } catch (e) { return null; }
 }
 
+const FUTS = new Set(['XAUUSDT', 'XAGUSDT']);
+async function futures(symbol, tf) {
+  const native = BIN.includes(tf);
+  try {
+    const j = await getJSON(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${native ? tf : '1m'}&limit=${native ? 300 : 600}`);
+    if (!Array.isArray(j) || j.length < 60) return null;
+    const c = j.map(k => ({ t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
+    return { source: 'Binance', candles: native ? c : merge(c, 120) };
+  } catch (e) { return null; }
+}
+
 export default async function handler(req, res) {
   const symbol = String(req.query.symbol || '').toUpperCase().slice(0, 30);
   const tf = YTF[req.query.tf] ? String(req.query.tf) : '1h';
@@ -124,6 +135,8 @@ export default async function handler(req, res) {
   if (OAN[raw]) out = await oanda(raw, tf);
   const cb = String(req.query.cb || '').toUpperCase();
   if (!out && cb && CBT[tf]) { const end = /^\d{9,11}$/.test(String(req.query.end || '')) ? +req.query.end : 0; const o2 = await coinbase(cb, tf, end); if (o2) { res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=10'); return res.status(200).json({ symbol: raw, ...o2 }); } }
+  // Gold and silver futures from Binance through our server: some networks cannot reach Binance directly.
+  if (!out && FUTS.has(String(req.query.fut || ''))) { out = await futures(req.query.fut, tf); if (out) { res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=10'); return res.status(200).json({ symbol: raw, ...out }); } }
   const bs = String(req.query.bs || '').toLowerCase();
   if (!out && bs) { const end = /^\d{9,11}$/.test(String(req.query.end || '')) ? +req.query.end : 0; out = await bitstamp(bs, tf, end); if (out) { res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=10'); return res.status(200).json({ symbol: raw, ...out }); } }
   if (out) { res.setHeader('Cache-Control', 's-maxage=1, stale-while-revalidate=5'); return res.status(200).json({ symbol: raw, ...out }); }
