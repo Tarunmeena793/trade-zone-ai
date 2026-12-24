@@ -8,11 +8,11 @@ export const config = { maxDuration: 60 };
 
 // Markets and timeframes to scan. Override in Vercel with SCAN_SYMS / SCAN_TFS (comma separated).
 const SYMS = (process.env.SCAN_SYMS || 'XAUUSD,BTCUSDT').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-const TFS = (process.env.SCAN_TFS || '5m,15m,1h').split(',').map(s => s.trim()).filter(Boolean);
+const TFS = (process.env.SCAN_TFS || '1m,5m,15m,1h').split(',').map(s => s.trim()).filter(Boolean);
 const PAIRS = SYMS.flatMap(sym => TFS.map(tf => ({ sym, tf })));
 const MAX_AI = +(process.env.SCAN_MAX_AI || 300); // AI calls per day, all markets together
-const SEC = { '5m': 300, '15m': 900, '1h': 3600, '4h': 14400 };
-const HTF = { '5m': '1h', '15m': '1h', '1h': '4h' };
+const SEC = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400 };
+const HTF = { '1m': '15m', '5m': '1h', '15m': '1h', '1h': '4h' };
 const FUT = { XAUUSD: 'XAUUSDT', XAGUSD: 'XAGUSDT' };
 
 async function getJSON(url, opt) {
@@ -26,7 +26,7 @@ async function candles(sym, tf) {
     const j = await getJSON(`https://fapi.binance.com/fapi/v1/klines?symbol=${FUT[sym]}&interval=${tf}&limit=300`);
     return j.map(k => ({ t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
   }
-  if (['5m', '15m', '1h'].includes(tf)) {
+  if (['1m', '5m', '15m', '1h'].includes(tf)) {
     const prod = sym.replace(/USDT$/, '-USD');
     const j = await getJSON(`https://api.exchange.coinbase.com/products/${prod}/candles?granularity=${SEC[tf]}`);
     return j.map(k => ({ t: +k[0], o: +k[3], h: +k[2], l: +k[1], c: +k[4], v: +k[5] })).sort((x, y) => x.t - y.t);
@@ -67,14 +67,26 @@ function sweepOf(c) {
   }
   return r;
 }
-// Momentum: the last closed candle breaks the previous 20 candles with a strong body and more volume than usual.
-function momOf(c, atr) {
-  const n = c.length, none = { dir: null, big: false, level: null }; if (n < 40 || !(atr > 0)) return none;
+// Momentum: a closed candle breaks the previous 20 candles with a strong body and more volume than usual,
+// or is a very strong push on very high volume. "back" looks at an older closed candle (0 = the last one).
+export function momOf(c, atr, back = 0) {
+  const n = c.length - back, none = { dir: null, big: false, level: null }; if (n < 40 || !(atr > 0)) return none;
   const L = c[n - 2], p = c.slice(n - 22, n - 2), hi = Math.max(...p.map(k => k.h)), lo = Math.min(...p.map(k => k.l));
   const v = p.reduce((s, k) => s + (k.v || 0), 0) / 20, b = L.c - L.o, z = Math.abs(b) / atr, vr = v > 0 ? (L.v || 0) / v : 2; // forex and indices have no volume
-  const dir = b > 0 && L.c > hi ? 'long' : b < 0 && L.c < lo ? 'short' : null;
-  if (!dir || z < 0.6 || vr < 1.2) return none;
-  return { dir, big: z >= 1.3 && vr >= 1.8, level: dir === 'long' ? hi : lo };
+  const brk = b > 0 ? L.c > hi : L.c < lo, push = z >= 1.2 && vr >= 2.5;
+  if (!b || (!brk && !push) || z < 0.6 || vr < 1.2) return none;
+  const dir = b > 0 ? 'long' : 'short';
+  return { dir, brk, big: push || (z >= 1.3 && vr >= 1.8), level: !brk ? L.o : dir === 'long' ? hi : lo };
+}
+// The newest big momentum candle among the last n closed ones, if price has not already run away or come back.
+export function burstOf(c, atr, n) {
+  const px = c[c.length - 1].c;
+  for (let b = 0; b < n; b++) {
+    const m = momOf(c, atr, b); if (!m.big) continue;
+    const k = c[c.length - 2 - b], run = (px - k.c) / atr * (m.dir === 'long' ? 1 : -1);
+    return run > -0.5 && run < 1.5 ? { ...m, t: k.t } : null;
+  }
+  return null;
 }
 function analyse(C) {
   const cl = C.map(k => k.c), last = cl[cl.length - 1], a = atr(C), e20 = ema(cl, 20), e50 = ema(cl, 50);
@@ -104,7 +116,7 @@ async function askClaude(sym, tf, a, h, C, past) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('ANTHROPIC_API_KEY not set');
   const rows = C.slice(-40).map(k => `${new Date(k.t * 1000).toISOString().slice(11, 16)} ${k.o} ${k.h} ${k.l} ${k.c}`).join('\n');
   const f = v => v == null ? 'n/a' : (+v).toFixed(2);
-  const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.${a.sweep.long ? ` IMPORTANT: a bullish liquidity sweep just happened (price took out the recent low ${f(a.sweep.lo)} and closed back above it on a volume spike) - a strong long reversal even against the bigger trend.` : ''}${a.sweep.short ? ` IMPORTANT: a bearish liquidity sweep just happened (price took out the recent high ${f(a.sweep.hi)} and closed back below it on a volume spike) - a strong short reversal even against the bigger trend.` : ''}${a.mom.dir ? ` IMPORTANT: a ${a.mom.big ? 'big' : 'small'} ${a.mom.dir === 'long' ? 'bullish' : 'bearish'} momentum candle just closed ${a.mom.dir === 'long' ? 'above the high' : 'below the low'} of the last 20 candles (${f(a.mom.level)}) with a strong body and higher volume. A ${a.mom.dir} in this direction passes check 1 even away from a zone; wait if the move already looks exhausted or runs straight into a nearby opposite level.` : ''}
+  const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.${a.sweep.long ? ` IMPORTANT: a bullish liquidity sweep just happened (price took out the recent low ${f(a.sweep.lo)} and closed back above it on a volume spike) - a strong long reversal even against the bigger trend.` : ''}${a.sweep.short ? ` IMPORTANT: a bearish liquidity sweep just happened (price took out the recent high ${f(a.sweep.hi)} and closed back below it on a volume spike) - a strong short reversal even against the bigger trend.` : ''}${a.mom.dir ? ` IMPORTANT: a ${a.mom.big ? 'big' : 'small'} ${a.mom.dir === 'long' ? 'bullish' : 'bearish'} momentum candle just closed ${a.mom.brk ? `${a.mom.dir === 'long' ? 'above the high' : 'below the low'} of the last 20 candles (${f(a.mom.level)})` : 'inside the recent range'} with a strong body and higher volume. A ${a.mom.dir} in this direction passes check 1 even away from a zone; wait if the move already looks exhausted or runs straight into a nearby opposite level.` : ''}
 Buy zone ${a.buy ? f(a.buy.lo) + '-' + f(a.buy.hi) : 'none'}; sell zone ${a.sell ? f(a.sell.lo) + '-' + f(a.sell.hi) : 'none'}; liquidity below ${f(a.liqDn)}, above ${f(a.liqUp)}; next levels ${f(a.nextDn)} / ${f(a.nextUp)}.
 ${past}
 Last 40 candles (UTC time open high low close):
@@ -142,43 +154,66 @@ async function closeOpen(sym, tf, C) {
   return open.length;
 }
 
-async function scanOne({ sym, tf }) {
-  const C = await candles(sym, tf); if (!C || C.length < 80) return { sym, tf, skip: 'few candles' };
-  const stillOpen = await closeOpen(sym, tf, C);
-  const nowOpen = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.open&select=id`);
-  if (nowOpen.length) return { sym, tf, open: true };
-  const a = analyse(C), pad = a.atr;
-  const nearBuy = a.sweep.long || (a.buy && a.last >= a.buy.lo - pad && a.last <= a.buy.hi + pad) || (a.liqDn && a.last - a.liqDn <= pad);
-  const nearSell = a.sweep.short || (a.sell && a.last >= a.sell.lo - pad && a.last <= a.sell.hi + pad) || (a.liqUp && a.liqUp - a.last <= pad);
-  const canLong = nearBuy || a.mom.dir === 'long', canShort = nearSell || a.mom.dir === 'short';
-  if (!canLong && !canShort) return { sym, tf, skip: 'not at a zone, no momentum' };
-  const closedT = C[C.length - 2].t, sk = `ask|${sym}|${tf}`;
-  if ((await state(sk)) === closedT) return { sym, tf, skip: 'already checked this candle' };
-  const H = analyse(await candles(sym, HTF[tf] || '1h'));
-  const okLong = canLong && (H.trend !== 'down' || a.sweep.long), okShort = canShort && (H.trend !== 'up' || a.sweep.short);
-  if (!okLong && !okShort) { await setState(sk, closedT); return { sym, tf, skip: 'zone is against the bigger trend' }; }
-  if (aiLeft <= 0) return { sym, tf, skip: 'daily AI limit reached' };
-  aiLeft--;
+async function justFailed(sym, tf, dir, a) {
+  const last = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.loss&dir=eq.${dir}&order=closed_at.desc&limit=1&select=*`);
+  return !!last[0] && Date.now() - Date.parse(last[0].closed_at) < SEC[tf] * 1000 * 24 && Math.abs(a.last - last[0].entry) < a.atr * 2;
+}
+
+// Asks the AI. Returns { row } for a trade or { why } for no trade.
+async function aiTrade({ sym, tf, a, H, C, canLong, canShort, nearBuy, nearSell, done }) {
   const past = historyText(await readHistory(sym, sym, tf).catch(() => null), tf);
   const g = await askClaude(sym, tf, a, H, C, past);
-  await setState(sk, closedT); // only after a real answer, so a failed call is tried again next run
-  if (!g || !/^(long|short)$/.test(String(g.direction).toLowerCase())) return { sym, wait: g && g.reason };
-  const dir = String(g.direction).toLowerCase(), L = dir === 'long';
-  if ((L && !canLong) || (!L && !canShort)) return { sym, skip: 'direction not at its zone' };
-  if ((L && H.trend === 'down' && !a.sweep.long) || (!L && H.trend === 'up' && !a.sweep.short)) return { sym, skip: 'against 1h trend' };
+  await done(); // only after a real answer, so a failed call is tried again next run
+  const dir = String((g && g.direction) || '').toLowerCase(), L = dir === 'long';
+  if (dir !== 'long' && dir !== 'short') return { why: g && g.reason };
+  if (L ? !canLong : !canShort) return { why: 'direction not at its zone' };
+  if ((L && H.trend === 'down' && !a.sweep.long) || (!L && H.trend === 'up' && !a.sweep.short)) return { why: 'against the bigger trend' };
   const need = (L ? nearBuy : nearSell) || a.mom.big ? 3 : 4; // small momentum away from a zone needs a stronger setup
-  if ((+g.score || 0) < need || (+g.confidence || 0) < 50) return { sym, skip: 'weak score' };
-  const last = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.loss&dir=eq.${dir}&order=closed_at.desc&limit=1&select=*`);
-  if (last[0] && Date.now() - Date.parse(last[0].closed_at) < SEC[tf] * 1000 * 24 && Math.abs(a.last - last[0].entry) < a.atr * 2) return { sym, skip: 'just failed here' };
+  if ((+g.score || 0) < need || (+g.confidence || 0) < 50) return { why: 'weak score' };
+  if (await justFailed(sym, tf, dir, a)) return { why: 'just failed here' };
   const px = a.last; let stop = +g.stop;
   const dist = L ? px - stop : stop - px;
   if (!isFinite(stop) || stop <= 0 || dist < a.atr || dist > a.atr * 4) stop = L ? px - a.atr * 1.2 : px + a.atr * 1.2;
   const r = Math.abs(px - stop); let target = +g.target;
   if (!isFinite(target) || (L ? target <= px : target >= px) || Math.abs(target - px) / r < 1.5) target = L ? px + r * 2 : px - r * 2;
   if (Math.abs(target - px) / r > 3) target = L ? px + r * 3 : px - r * 3;
-  const row = { sym, tf, dir, entry: px, stop, target, conf: Math.round(+g.confidence || 0), score: Math.round(+g.score || 0), reason: String(g.reason || '').slice(0, 400) };
-  await sb('signals', 'POST', row);
-  return { sym, created: row, closedBefore: stillOpen };
+  return { row: { sym, tf, dir, entry: px, stop, target, conf: Math.round(+g.confidence || 0), score: Math.round(+g.score || 0), reason: String(g.reason || '').slice(0, 400) } };
+}
+
+async function scanOne({ sym, tf }) {
+  const C = await candles(sym, tf); if (!C || C.length < 80) return { sym, tf, skip: 'few candles' };
+  const closedBefore = await closeOpen(sym, tf, C);
+  const nowOpen = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.open&select=id`);
+  if (nowOpen.length) return { sym, tf, open: true };
+  const a = analyse(C), pad = a.atr;
+  const nearBuy = a.sweep.long || (a.buy && a.last >= a.buy.lo - pad && a.last <= a.buy.hi + pad) || (a.liqDn && a.last - a.liqDn <= pad);
+  const nearSell = a.sweep.short || (a.sell && a.last >= a.sell.lo - pad && a.last <= a.sell.hi + pad) || (a.liqUp && a.liqUp - a.last <= pad);
+  const canLong = nearBuy || a.mom.dir === 'long', canShort = nearSell || a.mom.dir === 'short';
+  const closedT = C[C.length - 2].t, sk = `ask|${sym}|${tf}`, mk = `mom|${sym}|${tf}`;
+  // The scan runs every 5 minutes, so on 1m it looks back over the 5 candles closed since the last run.
+  let burst = burstOf(C, a.atr, tf === '1m' ? 5 : 2);
+  if (burst && (await state(mk)) >= burst.t) burst = null;
+  // 1m uses the momentum rule only: asking the AI about every 1m candle would cost too much.
+  const wantAI = tf !== '1m' && (canLong || canShort) && (await state(sk)) !== closedT;
+  if (!burst && !wantAI) return { sym, tf, skip: 'nothing new' };
+  const H = analyse(await candles(sym, HTF[tf] || '1h'));
+  const okLong = canLong && (H.trend !== 'down' || a.sweep.long), okShort = canShort && (H.trend !== 'up' || a.sweep.short);
+  let row = null, why = 'against the bigger trend';
+  if (wantAI && !okLong && !okShort) await setState(sk, closedT);
+  else if (wantAI && aiLeft <= 0) why = 'daily AI limit reached';
+  else if (wantAI) {
+    aiLeft--;
+    try { ({ row = null, why } = await aiTrade({ sym, tf, a, H, C, canLong, canShort, nearBuy, nearSell, done: () => setState(sk, closedT) })); }
+    catch (e) { if (!burst) throw e; console.error('AI failed, momentum rule only', sym, tf, String(e.message || e).slice(0, 200)); }
+  }
+  // A big momentum candle that is not against the bigger trend gives a trade by rule, even when the AI waits.
+  if (!row && burst && H.trend !== (burst.dir === 'long' ? 'down' : 'up') && !(await justFailed(sym, tf, burst.dir, a))) {
+    const L = burst.dir === 'long', px = a.last, r = a.atr * 1.5;
+    row = { sym, tf, dir: burst.dir, entry: px, stop: L ? px - r : px + r, target: L ? px + 2 * r : px - 2 * r, conf: 0, score: 0, reason: 'Momentum rule: a big momentum candle closed on high volume. This trade follows a fixed rule and the AI did not confirm it, so the risk is high.' };
+  }
+  if (row) await sb('signals', 'POST', row);
+  if (burst) await setState(mk, burst.t);
+  return row ? { sym, tf, created: row, closedBefore } : { sym, tf, wait: why };
 }
 
 export default async function handler(req, res) {
