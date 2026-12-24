@@ -10,7 +10,9 @@ export const config = { maxDuration: 60 };
 // Markets and timeframes to scan. Override in Vercel with SCAN_SYMS / SCAN_TFS (comma separated).
 const SYMS = (process.env.SCAN_SYMS || 'XAUUSD,BTCUSDT').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const TFS = (process.env.SCAN_TFS || '1m,5m,15m,1h').split(',').map(s => s.trim()).filter(Boolean);
-const PAIRS = SYMS.flatMap(sym => TFS.map(tf => ({ sym, tf })));
+// Ethereum only on 15m: that is the one chart where the strategy rule was tested on it.
+const EXTRA = (process.env.SCAN_EXTRA ?? 'ETHUSDT|15m').split(',').map(s => s.trim().split('|')).filter(x => x[1]).map(([sym, tf]) => ({ sym, tf }));
+const PAIRS = [...SYMS.flatMap(sym => TFS.map(tf => ({ sym, tf }))), ...EXTRA.filter(x => !SYMS.includes(x.sym) || !TFS.includes(x.tf))];
 const MAX_AI = +(process.env.SCAN_MAX_AI || 300); // AI calls per day, all markets together
 const SEC = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400 };
 const HTF = { '1m': '15m', '5m': '1h', '15m': '1h', '1h': '4h' };
