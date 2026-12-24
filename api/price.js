@@ -1,5 +1,6 @@
 import { guard } from '../lib/guard.js';
-// Two jobs:
+// Three jobs:
+//  ?fut=XAUUSDT      latest gold or silver price from Binance futures, for browsers that cannot reach Binance themselves
 //  ?raw=XAUUSD       latest price, about once a second, for gold, silver and forex (needs OANDA_TOKEN)
 //  ?list=BTCUSDT,... price, change base and a small line for the market list (max 24 markets)
 const OAN = { XAUUSD: 'XAU_USD', XAGUSD: 'XAG_USD', EURUSD: 'EUR_USD', GBPUSD: 'GBP_USD', USDJPY: 'USD_JPY', AUDUSD: 'AUD_USD', USDCAD: 'USD_CAD', USDCHF: 'USD_CHF', NZDUSD: 'NZD_USD', EURJPY: 'EUR_JPY', GBPJPY: 'GBP_JPY' };
@@ -41,7 +42,20 @@ async function list(req, res) {
   res.setHeader('Cache-Control', Object.keys(q).length ? 's-maxage=30, stale-while-revalidate=120' : 'no-store');
   res.status(200).json({ q });
 }
+const FUTS = new Set(['XAUUSDT', 'XAGUSDT']);
+async function future(req, res) {
+  if (guard(req, res, 'fut', { perMin: 100, origin: false })) return;
+  const s = String(req.query.fut).toUpperCase();
+  if (!FUTS.has(s)) return res.status(400).json({ error: 'bad_symbol' });
+  try {
+    const j = await getJSON(`https://fapi.binance.com/fapi/v1/ticker/bookTicker?symbol=${s}`), p = (+j.bidPrice + +j.askPrice) / 2;
+    if (!(p > 0)) throw new Error('no price');
+    res.setHeader('Cache-Control', 's-maxage=1');
+    return res.status(200).json({ p, t: j.time || Date.now() });
+  } catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(502).json({ error: 'upstream' }); }
+}
 export default async function handler(req, res) {
+  if (req.query.fut) return future(req, res);
   if (req.query.list) return list(req, res);
   const tok = process.env.OANDA_TOKEN, ins = OAN[String(req.query.raw || '').toUpperCase()];
   res.setHeader('Cache-Control', 's-maxage=1, stale-while-revalidate=2');
