@@ -22,15 +22,24 @@ async function getJSON(url, opt) {
   return r.json();
 }
 
+// Old candles would mean a wrong entry price and trades closed late, so stale data is an error.
+// If nobody traded since the last candle closed, the running candle is added at the last price.
+export function fresh(C, sec, now = Date.now() / 1000) {
+  const L = C[C.length - 1]; if (!L) return C;
+  if (now - L.t > sec * 2 + 60) throw new Error('old price data, last candle ' + new Date(L.t * 1000).toISOString());
+  const cur = Math.floor(now / sec) * sec;
+  return L.t < cur ? [...C, { t: cur, o: L.c, h: L.c, l: L.c, c: L.c, v: 0 }] : C;
+}
 async function candles(sym, tf) {
   if (FUT[sym]) {
     const j = await getJSON(`https://fapi.binance.com/fapi/v1/klines?symbol=${FUT[sym]}&interval=${tf}&limit=300`);
     return j.map(k => ({ t: k[0] / 1000, o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
   }
   if (['1m', '5m', '15m', '1h'].includes(tf)) {
-    const prod = sym.replace(/USDT$/, '-USD');
-    const j = await getJSON(`https://api.exchange.coinbase.com/products/${prod}/candles?granularity=${SEC[tf]}`);
-    return j.map(k => ({ t: +k[0], o: +k[3], h: +k[2], l: +k[1], c: +k[4], v: +k[5] })).sort((x, y) => x.t - y.t);
+    // Without start and end Coinbase answers from a cache that can be minutes old.
+    const prod = sym.replace(/USDT$/, '-USD'), now = Math.floor(Date.now() / 1000), from = now - SEC[tf] * 299;
+    const j = await getJSON(`https://api.exchange.coinbase.com/products/${prod}/candles?granularity=${SEC[tf]}&start=${new Date(from * 1000).toISOString()}&end=${new Date(now * 1000).toISOString()}`);
+    return fresh(j.map(k => ({ t: +k[0], o: +k[3], h: +k[2], l: +k[1], c: +k[4], v: +k[5] })).sort((x, y) => x.t - y.t), SEC[tf]);
   }
   const pair = sym.replace(/USDT$/, 'usd').toLowerCase();
   const j = await getJSON(`https://www.bitstamp.net/api/v2/ohlc/${pair}/?step=${SEC[tf]}&limit=300`);
@@ -142,16 +151,21 @@ async function state(k) { const r = await sb(`scan_state?k=eq.${encodeURICompone
 async function setState(k, v) { await sb('scan_state?on_conflict=k', 'POST', { k, v }).catch(() => sb(`scan_state?k=eq.${encodeURIComponent(k)}`, 'PATCH', { v })); }
 let aiLeft = 0;
 
+// Did price reach the stop or the target after the trade opened? 1m candles are used where we have them, so the
+// minutes right after the entry count too. If one candle touches both, it counts as a loss.
+export function outcome(s, C, M) {
+  const at = Date.parse(s.created_at) / 1000, L = s.dir === 'long', m0 = M && M.length ? M[0].t : Infinity;
+  for (const k of [...C.filter(k => k.t < m0), ...(M || [])]) {
+    if (k.t < at) continue;
+    const sl = L ? k.l <= s.stop : k.h >= s.stop, tp = L ? k.h >= s.target : k.l <= s.target;
+    if (sl || tp) return { status: sl ? 'loss' : 'win', closed_at: new Date(k.t * 1000).toISOString() };
+  }
+  return null;
+}
 async function closeOpen(sym, tf, C) {
   const open = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.open&select=*`);
-  for (const s of open) {
-    const at = Date.parse(s.created_at) / 1000, L = s.dir === 'long';
-    for (const k of C) {
-      if (k.t < at) continue;
-      const sl = L ? k.l <= s.stop : k.h >= s.stop, tp = L ? k.h >= s.target : k.l <= s.target;
-      if (sl || tp) { await sb(`signals?id=eq.${s.id}`, 'PATCH', { status: sl ? 'loss' : 'win', closed_at: new Date(k.t * 1000).toISOString() }); break; }
-    }
-  }
+  const M = open.length && tf !== '1m' ? await candles(sym, '1m').catch(() => null) : null;
+  for (const s of open) { const r = outcome(s, C, M); if (r) await sb(`signals?id=eq.${s.id}`, 'PATCH', r); }
   return open.length;
 }
 
