@@ -2,6 +2,7 @@
 // Needs in Vercel: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, CRON_SECRET.
 // It checks open trades (target/stop hit) and, only when price sits at a zone,
 // asks Claude whether there is a clean setup. Saves trades in the "signals" table.
+import { readHistory, historyText } from '../lib/history.js';
 export const config = { maxDuration: 60 };
 
 // Markets and timeframes to scan. Override in Vercel with SCAN_SYMS / SCAN_TFS (comma separated).
@@ -59,11 +60,20 @@ function sweepOf(c) {
   const last = c[n - 2];
   for (let j = n - 2; j >= n - 4; j--) {
     const pr = c.slice(j - 30, j), lo = Math.min(...pr.map(k => k.l)), hi = Math.max(...pr.map(k => k.h));
-    const va = c.slice(j - 20, j).reduce((s, k) => s + (k.v || 0), 0) / 20, vmax = Math.max(...c.slice(j, n - 1).map(k => k.v || 0)), spike = va > 0 && vmax >= va * 1.8;
+    const va = c.slice(j - 20, j).reduce((s, k) => s + (k.v || 0), 0) / 20, vmax = Math.max(...c.slice(j, n - 1).map(k => k.v || 0)), rg = c.slice(j - 20, j).reduce((s, k) => s + k.h - k.l, 0) / 20, spike = va > 0 ? vmax >= va * 1.8 : c[j].h - c[j].l >= rg * 1.5;
     if (c[j].l < lo && last.c > lo && last.c > last.o && spike) { r.long = true; r.lo = lo; }
     if (c[j].h > hi && last.c < hi && last.c < last.o && spike) { r.short = true; r.hi = hi; }
   }
   return r;
+}
+// Momentum: the last closed candle breaks the previous 20 candles with a strong body and more volume than usual.
+function momOf(c, atr) {
+  const n = c.length, none = { dir: null, big: false, level: null }; if (n < 40 || !(atr > 0)) return none;
+  const L = c[n - 2], p = c.slice(n - 22, n - 2), hi = Math.max(...p.map(k => k.h)), lo = Math.min(...p.map(k => k.l));
+  const v = p.reduce((s, k) => s + (k.v || 0), 0) / 20, b = L.c - L.o, z = Math.abs(b) / atr, vr = v > 0 ? (L.v || 0) / v : 2; // forex and indices have no volume
+  const dir = b > 0 && L.c > hi ? 'long' : b < 0 && L.c < lo ? 'short' : null;
+  if (!dir || z < 0.6 || vr < 1.2) return none;
+  return { dir, big: z >= 1.3 && vr >= 1.8, level: dir === 'long' ? hi : lo };
 }
 function analyse(C) {
   const cl = C.map(k => k.c), last = cl[cl.length - 1], a = atr(C), e20 = ema(cl, 20), e50 = ema(cl, 50);
@@ -74,7 +84,7 @@ function analyse(C) {
   const sell = above.length ? { lo: above[0] - a * 0.35, hi: above[0] + a * 0.15 } : null;
   const n = cl.length - 1;
   const trend = e20[n] > e50[n] && last > e50[n] ? 'up' : e20[n] < e50[n] && last < e50[n] ? 'down' : 'side';
-  return { sweep: sweepOf(C), last, atr: a, e20: e20[n], e50: e50[n], rsi: rsi(cl), trend, buy, sell, liqUp, liqDn, nextUp: above[1], nextDn: below[1] };
+  return { sweep: sweepOf(C), mom: momOf(C, a), last, atr: a, e20: e20[n], e50: e50[n], rsi: rsi(cl), trend, buy, sell, liqUp, liqDn, nextUp: above[1], nextDn: below[1] };
 }
 
 const SB = () => ({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY });
@@ -89,16 +99,17 @@ async function sb(path, method = 'GET', body) {
   return t ? JSON.parse(t) : null;
 }
 
-async function askClaude(sym, tf, a, h, C) {
+async function askClaude(sym, tf, a, h, C, past) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('ANTHROPIC_API_KEY not set');
   const rows = C.slice(-40).map(k => `${new Date(k.t * 1000).toISOString().slice(11, 16)} ${k.o} ${k.h} ${k.l} ${k.c}`).join('\n');
   const f = v => v == null ? 'n/a' : (+v).toFixed(2);
-  const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.${a.sweep.long ? ` IMPORTANT: a bullish liquidity sweep just happened (price took out the recent low ${f(a.sweep.lo)} and closed back above it on a volume spike) - a strong long reversal even against the bigger trend.` : ''}${a.sweep.short ? ` IMPORTANT: a bearish liquidity sweep just happened (price took out the recent high ${f(a.sweep.hi)} and closed back below it on a volume spike) - a strong short reversal even against the bigger trend.` : ''}
+  const prompt = `You are a professional ${sym} trader on the ${tf} chart. Price now ${f(a.last)}. ATR ${f(a.atr)}. EMA20 ${f(a.e20)}, EMA50 ${f(a.e50)}, RSI ${a.rsi.toFixed(0)}, ${tf} trend ${a.trend}. Higher timeframe trend: ${h.trend}.${a.sweep.long ? ` IMPORTANT: a bullish liquidity sweep just happened (price took out the recent low ${f(a.sweep.lo)} and closed back above it on a volume spike) - a strong long reversal even against the bigger trend.` : ''}${a.sweep.short ? ` IMPORTANT: a bearish liquidity sweep just happened (price took out the recent high ${f(a.sweep.hi)} and closed back below it on a volume spike) - a strong short reversal even against the bigger trend.` : ''}${a.mom.dir ? ` IMPORTANT: a ${a.mom.big ? 'big' : 'small'} ${a.mom.dir === 'long' ? 'bullish' : 'bearish'} momentum candle just closed ${a.mom.dir === 'long' ? 'above the high' : 'below the low'} of the last 20 candles (${f(a.mom.level)}) with a strong body and higher volume. A ${a.mom.dir} in this direction passes check 1 even away from a zone; wait if the move already looks exhausted or runs straight into a nearby opposite level.` : ''}
 Buy zone ${a.buy ? f(a.buy.lo) + '-' + f(a.buy.hi) : 'none'}; sell zone ${a.sell ? f(a.sell.lo) + '-' + f(a.sell.hi) : 'none'}; liquidity below ${f(a.liqDn)}, above ${f(a.liqUp)}; next levels ${f(a.nextDn)} / ${f(a.nextUp)}.
+${past}
 Last 40 candles (UTC time open high low close):
 ${rows}
 
-Score the setup with 5 checks, one point each: 1) price is at the buy zone for a long or the sell zone for a short, or it just swept liquidity; 2) the higher timeframe trend agrees; 3) a confirmation candle closed (rejection wick, engulfing, or break of the last swing); 4) momentum (RSI turning, EMA side) supports it; 5) the target at the next liquidity or zone is at least 1.5 times the stop distance. Give a trade only when the score is 3 or more and check 1 passes, otherwise wait. The entry is the current price (market). Put the stop beyond the level that proves the idea wrong, at least one ATR away.
+Score the setup with 5 checks, one point each: 1) price is at the buy zone for a long or the sell zone for a short, or it just swept liquidity, or a momentum breakout just closed in that direction; 2) the higher timeframe trend agrees; 3) a confirmation candle closed (rejection wick, engulfing, or break of the last swing); 4) momentum (RSI turning, EMA side) supports it; 5) the target at the next liquidity or zone is at least 1.5 times the stop distance. Give a trade only when the score is 3 or more and check 1 passes, otherwise wait. The entry is the current price (market). Put the stop beyond the level that proves the idea wrong, at least one ATR away.
 Reply with only JSON: {"direction":"long|short|wait","stop":number,"target":number,"confidence":0-100,"score":0-5,"reason":"2 short sentences in plain English"}`;
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -138,21 +149,24 @@ async function scanOne({ sym, tf }) {
   const a = analyse(C), pad = a.atr;
   const nearBuy = a.sweep.long || (a.buy && a.last >= a.buy.lo - pad && a.last <= a.buy.hi + pad) || (a.liqDn && a.last - a.liqDn <= pad);
   const nearSell = a.sweep.short || (a.sell && a.last >= a.sell.lo - pad && a.last <= a.sell.hi + pad) || (a.liqUp && a.liqUp - a.last <= pad);
-  if (!nearBuy && !nearSell) return { sym, tf, skip: 'not at a zone' };
+  const canLong = nearBuy || a.mom.dir === 'long', canShort = nearSell || a.mom.dir === 'short';
+  if (!canLong && !canShort) return { sym, tf, skip: 'not at a zone, no momentum' };
   const closedT = C[C.length - 2].t, sk = `ask|${sym}|${tf}`;
   if ((await state(sk)) === closedT) return { sym, tf, skip: 'already checked this candle' };
   const H = analyse(await candles(sym, HTF[tf] || '1h'));
-  const okLong = nearBuy && (H.trend !== 'down' || a.sweep.long), okShort = nearSell && (H.trend !== 'up' || a.sweep.short);
+  const okLong = canLong && (H.trend !== 'down' || a.sweep.long), okShort = canShort && (H.trend !== 'up' || a.sweep.short);
   if (!okLong && !okShort) { await setState(sk, closedT); return { sym, tf, skip: 'zone is against the bigger trend' }; }
   if (aiLeft <= 0) return { sym, tf, skip: 'daily AI limit reached' };
   aiLeft--;
-  const g = await askClaude(sym, tf, a, H, C);
+  const past = historyText(await readHistory(sym, sym, tf).catch(() => null), tf);
+  const g = await askClaude(sym, tf, a, H, C, past);
   await setState(sk, closedT); // only after a real answer, so a failed call is tried again next run
   if (!g || !/^(long|short)$/.test(String(g.direction).toLowerCase())) return { sym, wait: g && g.reason };
   const dir = String(g.direction).toLowerCase(), L = dir === 'long';
-  if ((L && !nearBuy) || (!L && !nearSell)) return { sym, skip: 'direction not at its zone' };
+  if ((L && !canLong) || (!L && !canShort)) return { sym, skip: 'direction not at its zone' };
   if ((L && H.trend === 'down' && !a.sweep.long) || (!L && H.trend === 'up' && !a.sweep.short)) return { sym, skip: 'against 1h trend' };
-  if ((+g.score || 0) < 3 || (+g.confidence || 0) < 50) return { sym, skip: 'weak score' };
+  const need = (L ? nearBuy : nearSell) || a.mom.big ? 3 : 4; // small momentum away from a zone needs a stronger setup
+  if ((+g.score || 0) < need || (+g.confidence || 0) < 50) return { sym, skip: 'weak score' };
   const last = await sb(`signals?sym=eq.${sym}&tf=eq.${tf}&status=eq.loss&dir=eq.${dir}&order=closed_at.desc&limit=1&select=*`);
   if (last[0] && Date.now() - Date.parse(last[0].closed_at) < SEC[tf] * 1000 * 24 && Math.abs(a.last - last[0].entry) < a.atr * 2) return { sym, skip: 'just failed here' };
   const px = a.last; let stop = +g.stop;
