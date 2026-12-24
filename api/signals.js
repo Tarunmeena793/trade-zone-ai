@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (!url || !key) return res.status(200).json({ rows: [], scan: 0 });
   if (!/^[A-Z0-9]{3,15}$/.test(sym) || !/^[0-9]{1,2}[mhdw]$/.test(tf)) return res.status(400).json({ error: 'bad_request' });
   try {
-    const [r, scan] = await Promise.all([fetch(`${url}/rest/v1/signals?sym=eq.${sym}&tf=eq.${tf}&order=created_at.desc&limit=300&select=*`, { headers: { apikey: key, Authorization: `Bearer ${key}` } }), lastScan(url, sym, tf)]);
+    const [r, scan] = await Promise.all([fetch(`${url}/rest/v1/signals?sym=eq.${sym}&tf=eq.${tf}&order=created_at.desc&limit=1000&select=*`, { headers: { apikey: key, Authorization: `Bearer ${key}` } }), lastScan(url, sym, tf)]);
     const rows = r.ok ? await r.json() : [];
     res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
     res.status(200).json({ rows: Array.isArray(rows) ? rows : [], scan });
